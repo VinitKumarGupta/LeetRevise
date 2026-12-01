@@ -94,6 +94,12 @@ export const Settings: React.FC = () => {
     profileMutation.mutate();
   };
 
+  const showLeaderboardUsername = user?.showLeaderboardUsername ?? false;
+  const usernameVisibilityMutation = useMutation({
+    mutationFn: (showLeaderboardUsername: boolean) => updateProfile({ showLeaderboardUsername }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['leaderboard'] }),
+  });
+
   // ── Locale mutation ─────────────────────────────────────────────────────
   const localeMutation = useMutation({
     mutationFn: async () => {
@@ -132,6 +138,7 @@ export const Settings: React.FC = () => {
     onSuccess: () => {
       setLinkSuccess(true);
       queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
       setTimeout(() => setLinkSuccess(false), 3000);
     },
     onError: (err: any) => {
@@ -354,6 +361,25 @@ export const Settings: React.FC = () => {
             </form>
             {profileSuccess && <Feedback tone="success">Name updated.</Feedback>}
             {profileError && <Feedback tone="error">{profileError}</Feedback>}
+            <div className="form-row items-center justify-between border-t border-line pt-3">
+              <div className="form-field">
+                <p id="leaderboard-username-label" className="text-sm font-bold">Show your LeetCode username on the leaderboard</p>
+                <p id="leaderboard-username-help" className="field-help">When enabled, other users can see your linked username below your display name.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showLeaderboardUsername}
+                aria-labelledby="leaderboard-username-label"
+                aria-describedby="leaderboard-username-help"
+                className={`button button-small ${showLeaderboardUsername ? 'button-accent' : 'button-secondary'}`}
+                onClick={() => usernameVisibilityMutation.mutate(!showLeaderboardUsername)}
+                disabled={usernameVisibilityMutation.isPending}
+              >
+                {usernameVisibilityMutation.isPending ? 'Saving…' : showLeaderboardUsername ? 'Visible' : 'Hidden'}
+              </button>
+            </div>
+            {usernameVisibilityMutation.isError && <Feedback tone="error">{usernameVisibilityMutation.error.message}</Feedback>}
           </div>
         </section>
 

@@ -25,6 +25,7 @@ const profileUpdateSchema = z.object({
   timezone: z.string().optional(),
   reminderTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Time must be in HH:MM format').optional(),
   revisionEmailsPaused: z.boolean().optional(),
+  showLeaderboardUsername: z.boolean().optional(),
 });
 
 // Helper to sign JWT and set cookie
@@ -75,6 +76,7 @@ router.post('/register', async (req, res) => {
         timezone: user.timezone,
         reminderTime: user.reminderTime,
         revisionEmailsPaused: user.revisionEmailsPaused,
+        showLeaderboardUsername: user.showLeaderboardUsername,
       },
     });
   } catch (error: any) {
@@ -113,6 +115,7 @@ router.post('/login', async (req, res) => {
         timezone: user.timezone,
         reminderTime: user.reminderTime,
         revisionEmailsPaused: user.revisionEmailsPaused,
+        showLeaderboardUsername: user.showLeaderboardUsername,
       },
     });
   } catch (error: any) {
@@ -147,6 +150,7 @@ router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res) => {
         timezone: true,
         reminderTime: true,
         revisionEmailsPaused: true,
+        showLeaderboardUsername: true,
         createdAt: true,
       },
     });
@@ -178,6 +182,7 @@ router.patch('/profile', authenticateToken, async (req: AuthenticatedRequest, re
         timezone: true,
         reminderTime: true,
         revisionEmailsPaused: true,
+        showLeaderboardUsername: true,
       },
     });
 

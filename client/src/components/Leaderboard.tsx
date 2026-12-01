@@ -6,7 +6,7 @@ import api from '../services/api.js';
 export interface LeaderboardUser {
   id: string;
   name: string;
-  username: string;
+  username: string | null;
   initials: string;
   score: number;
   solvedCount: number;
@@ -140,7 +140,9 @@ export function Leaderboard() {
                       <span className="truncate text-[13px] font-semibold" title={entry.name}>{entry.name}</span>
                       {entry.isCurrentUser && <span className="badge" data-tone="accent">You</span>}
                     </div>
-                    <span className="truncate text-[11px] text-muted" title={`@${entry.username}`}>@{entry.username}</span>
+                    {entry.username && (
+                      <span className="truncate text-[11px] text-muted" title={`@${entry.username}`}>@{entry.username}</span>
+                    )}
                   </div>
                 </div>
                 <div className="text-right tabular-nums">

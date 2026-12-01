@@ -7,7 +7,7 @@ const router = Router();
 export interface LeaderboardUser {
   id: string;
   name: string;
-  username: string;
+  username: string | null;
   initials: string;
   score: number;
   solvedCount: number;
@@ -106,6 +106,7 @@ router.get('/', authenticateTokenOptional, async (req: AuthenticatedRequest, res
         id: true,
         name: true,
         leetcodeUsername: true,
+        showLeaderboardUsername: true,
         createdAt: true,
         solvedProblems: {
           select: {
@@ -154,7 +155,7 @@ router.get('/', authenticateTokenOptional, async (req: AuthenticatedRequest, res
       return {
         id: user.id,
         name: user.name,
-        username: user.leetcodeUsername || user.name.toLowerCase().replace(/\s+/g, '_'),
+        username: user.showLeaderboardUsername ? user.leetcodeUsername : null,
         initials: getInitials(user.name),
         score,
         solvedCount,
@@ -187,7 +188,7 @@ router.get('/', authenticateTokenOptional, async (req: AuthenticatedRequest, res
       rank: index + 1,
     }));
 
-    return res.json({
+    return res.set('Cache-Control', 'private, no-store').json({
       entries: rankedEntries,
       scoringModel: {
         solvedProblem: 10,

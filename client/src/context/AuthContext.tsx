@@ -9,6 +9,7 @@ export interface User {
   timezone: string;
   reminderTime: string;
   revisionEmailsPaused: boolean;
+  showLeaderboardUsername: boolean;
   createdAt?: string;
 }
 
