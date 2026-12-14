@@ -7,7 +7,7 @@
 .mobile-header, .mobile-close, .mobile-backdrop { display: none; }
 
 .sidebar {
-  width: 246px;
+  width: 276px;
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;

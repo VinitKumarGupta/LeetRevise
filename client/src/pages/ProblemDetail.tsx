@@ -391,7 +391,7 @@ export const ProblemDetail: React.FC = () => {
                                 id="note-edge-case"
                                 value={edgeCase}
                                 onChange={(e) => setEdgeCase(e.target.value)}
-                                placeholder="e.g. 'empty or single element, negatives and zeros, empty strings, etc."
+                                placeholder="e.g. 'empty or single element, negatives and zeros, empty strings, etc'."
                                 className="field min-h-24 resize-y leading-relaxed"
                             />
                         </div>
@@ -410,7 +410,7 @@ export const ProblemDetail: React.FC = () => {
                         </header>
                         <div className="grid gap-2 p-4">
                             <p className="mb-1 text-xs text-muted">
-                                How did it go?
+                                How did the revision go?
                             </p>
                             {outcomeButtons.map((item) => (
                                 <button
