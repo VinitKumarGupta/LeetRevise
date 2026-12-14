@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Layout } from "./components/Layout.js";
 
 // Pages
+import { Landing } from "./pages/Landing.js";
 import { Login } from "./pages/Login.js";
 import { Signup } from "./pages/Signup.js";
 import { Dashboard } from "./pages/Dashboard.js";
@@ -62,11 +63,31 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     return <>{children}</>;
 };
 
+const LandingOrDashboard: React.FC = () => {
+    const { user, loading } = useAuth();
+
+    if (loading && localStorage.getItem("token")) {
+        return (
+            <div className="grid min-h-dvh place-content-center justify-items-center gap-3 text-sm text-muted" role="status">
+                <RefreshCw className="size-5 animate-spin text-accent" aria-hidden="true" />
+                Restoring session…
+            </div>
+        );
+    }
+
+    if (user) {
+        return <Navigate to="/dashboard" replace />;
+    }
+
+    return <Landing />;
+};
+
 function AppRoutes() {
     return (
         <BrowserRouter>
             <Routes>
                 {/* Public Routes */}
+                <Route path="/" element={<LandingOrDashboard />} />
                 <Route
                     path="/login"
                     element={
@@ -132,12 +153,8 @@ function AppRoutes() {
 
                 {/* Fallbacks */}
                 <Route
-                    path="/"
-                    element={<Navigate to="/dashboard" replace />}
-                />
-                <Route
                     path="*"
-                    element={<Navigate to="/dashboard" replace />}
+                    element={<Navigate to="/" replace />}
                 />
             </Routes>
         </BrowserRouter>
