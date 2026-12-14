@@ -10,6 +10,10 @@ export interface User {
   reminderTime: string;
   revisionEmailsPaused: boolean;
   showLeaderboardUsername: boolean;
+  pacePreset?: 'steady' | 'balanced' | 'push' | 'custom';
+  weeklyNewTarget?: number;
+  weeklyReviewTarget?: number;
+  weeklyRestDays?: number;
   createdAt?: string;
 }
 

@@ -11,6 +11,7 @@ import {
   Plus,
   Link2,
   RefreshCw,
+  CalendarCheck,
 } from 'lucide-react';
 import api from '../services/api.js';
 import { Feedback, PageHeader } from '../components/ui.js';
@@ -38,6 +39,47 @@ export const Settings: React.FC = () => {
   const [reminderTime, setReminderTime] = useState(user?.reminderTime || '09:00');
   const [localeSuccess, setLocaleSuccess] = useState(false);
   const [localeError, setLocaleError] = useState<string | null>(null);
+
+  // ── Weekly Pace & Budget state ──────────────────────────────────────────
+  type PacePreset = 'steady' | 'balanced' | 'push' | 'custom';
+  const presetConfigs: Record<Exclude<PacePreset, 'custom'>, { label: string; subtitle: string; newTarget: number; reviewTarget: number; restDays: number }> = {
+    steady: {
+      label: 'Steady',
+      subtitle: '5 new + 5 reviews / wk · 2 rest days',
+      newTarget: 5,
+      reviewTarget: 5,
+      restDays: 2,
+    },
+    balanced: {
+      label: 'Balanced (Default)',
+      subtitle: '10 new + 10 reviews / wk · 2 rest days',
+      newTarget: 10,
+      reviewTarget: 10,
+      restDays: 2,
+    },
+    push: {
+      label: 'Push',
+      subtitle: '15 new + 15 reviews / wk · 1 rest day',
+      newTarget: 15,
+      reviewTarget: 15,
+      restDays: 1,
+    },
+  };
+
+  const [pacePreset, setPacePreset] = useState<PacePreset>(user?.pacePreset || 'balanced');
+  const [weeklyNewTarget, setWeeklyNewTarget] = useState(user?.weeklyNewTarget ?? 10);
+  const [weeklyReviewTarget, setWeeklyReviewTarget] = useState(user?.weeklyReviewTarget ?? 10);
+  const [weeklyRestDays, setWeeklyRestDays] = useState(user?.weeklyRestDays ?? 2);
+  const [paceSuccess, setPaceSuccess] = useState(false);
+  const [paceError, setPaceError] = useState<string | null>(null);
+
+  const selectPacePreset = (preset: Exclude<PacePreset, 'custom'>) => {
+    const cfg = presetConfigs[preset];
+    setPacePreset(preset);
+    setWeeklyNewTarget(cfg.newTarget);
+    setWeeklyReviewTarget(cfg.reviewTarget);
+    setWeeklyRestDays(cfg.restDays);
+  };
 
   // ── Link Account state ──────────────────────────────────────────────────
   const [username, setUsername] = useState(user?.leetcodeUsername || '');
@@ -125,6 +167,38 @@ export const Settings: React.FC = () => {
       return;
     }
     localeMutation.mutate();
+  };
+
+  // ── Weekly Pace mutation ────────────────────────────────────────────────
+  const paceMutation = useMutation({
+    mutationFn: async () => {
+      setPaceSuccess(false);
+      setPaceError(null);
+      await updateProfile({
+        pacePreset,
+        weeklyNewTarget,
+        weeklyReviewTarget,
+        weeklyRestDays,
+      });
+    },
+    onSuccess: () => {
+      setPaceSuccess(true);
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
+      setTimeout(() => setPaceSuccess(false), 3000);
+    },
+    onError: (err: any) => {
+      setPaceError(err.message || 'Failed to save weekly budget.');
+    },
+  });
+
+  const handlePaceSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (weeklyNewTarget < 1 || weeklyReviewTarget < 1) {
+      setPaceError('Weekly targets must be at least 1.');
+      return;
+    }
+    paceMutation.mutate();
   };
 
   // ── Link Account mutation ───────────────────────────────────────────────
@@ -418,6 +492,97 @@ export const Settings: React.FC = () => {
             </form>
             {localeSuccess && <Feedback tone="success">Locale settings saved.</Feedback>}
             {localeError && <Feedback tone="error">{localeError}</Feedback>}
+          </div>
+        </section>
+
+        <section id="weekly-pace" className="panel settings-section" aria-labelledby="pace-heading">
+          <header>
+            <span className="section-icon"><CalendarCheck aria-hidden="true" /></span>
+            <div>
+              <h2 id="pace-heading" className="panel-heading">Weekly Pace &amp; Budget</h2>
+              <p>Choose a preset or customize weekly targets and built-in rest days.</p>
+            </div>
+          </header>
+
+          <div className="settings-content">
+            <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="Weekly pace presets">
+              {(['steady', 'balanced', 'push'] as const).map((key) => {
+                const cfg = presetConfigs[key];
+                const selected = pacePreset === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => selectPacePreset(key)}
+                    className={`pace-preset-card ${selected ? 'is-selected' : ''}`}
+                  >
+                    <span className="text-sm font-extrabold text-ink">{cfg.label}</span>
+                    <span className="text-xs text-muted">{cfg.subtitle}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <form onSubmit={handlePaceSubmit} className="settings-form" aria-busy={paceMutation.isPending}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="weekly-new-target" className="field-label">New problems / week</label>
+                  <input
+                    id="weekly-new-target"
+                    type="number"
+                    min={1}
+                    max={100}
+                    className="field"
+                    value={weeklyNewTarget}
+                    onChange={(e) => {
+                      setPacePreset('custom');
+                      setWeeklyNewTarget(Math.max(1, Number(e.target.value) || 1));
+                    }}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="weekly-review-target" className="field-label">Reviews / week</label>
+                  <input
+                    id="weekly-review-target"
+                    type="number"
+                    min={1}
+                    max={100}
+                    className="field"
+                    value={weeklyReviewTarget}
+                    onChange={(e) => {
+                      setPacePreset('custom');
+                      setWeeklyReviewTarget(Math.max(1, Number(e.target.value) || 1));
+                    }}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="weekly-rest-days" className="field-label">Rest days / week</label>
+                  <select
+                    id="weekly-rest-days"
+                    className="field"
+                    value={weeklyRestDays}
+                    onChange={(e) => {
+                      setPacePreset('custom');
+                      setWeeklyRestDays(Number(e.target.value));
+                    }}
+                  >
+                    <option value={1}>1 rest day / week</option>
+                    <option value={2}>2 rest days / week</option>
+                  </select>
+                </div>
+              </div>
+              <p className="field-help">
+                Taking up to {weeklyRestDays} rest {weeklyRestDays === 1 ? 'day' : 'days'} per week preserves your streak as long as you stay on track for your weekly budget.
+              </p>
+              <div className="settings-actions">
+                <button type="submit" className="button button-primary" disabled={paceMutation.isPending}>
+                  <Save aria-hidden="true" /> {paceMutation.isPending ? 'Saving…' : 'Save Weekly Budget'}
+                </button>
+              </div>
+            </form>
+            {paceSuccess && <Feedback tone="success">Weekly pace budget saved.</Feedback>}
+            {paceError && <Feedback tone="error">{paceError}</Feedback>}
           </div>
         </section>
       </div>

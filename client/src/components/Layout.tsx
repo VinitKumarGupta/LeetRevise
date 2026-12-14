@@ -207,14 +207,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
                     <div className="sidebar-bottom">
                         <DailyGoal
-                            solved={analytics?.summary.todaySolvedCount}
-                            reviewed={analytics?.summary.todayRevisedCount}
+                            weeklyGoal={analytics?.weeklyGoal}
                             unavailable={isError && !analytics}
                             onNavigate={closeMenu}
                         />
 
                         <blockquote className="sidebar-quote">
-                            “Mastery isn’t grinding 10 new problems a day. It’s grinding 3 new problems and revising 3 old ones on time.”
+                            “Mastery isn’t cramming 10 problems in one sitting. It’s pacing your weekly budget and revisiting patterns on the 3 → 10 → 28 → 60 rhythm.”
                         </blockquote>
 
                         <div className="sidebar-account">
