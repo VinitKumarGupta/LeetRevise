@@ -3,7 +3,9 @@ import {
     compareProblemsByPriority,
     getRevisionEmailCandidates,
     PrioritizableProblem,
+    selectDashboardDueQueue,
 } from "./priority.js";
+import { resolvePrimaryPattern } from "./patterns.js";
 
 describe("Prioritization and Reminder Logic", () => {
     const fixedNow = new Date("2026-10-25T12:00:00Z");
@@ -274,6 +276,111 @@ describe("Prioritization and Reminder Logic", () => {
                 "backlog-starred-1",
                 "backlog-starred-2",
             ]);
+        });
+    });
+
+    describe("selectDashboardDueQueue & pattern grouping", () => {
+        it("resolves specific algorithmic pattern tags ahead of generic tags", () => {
+            expect(resolvePrimaryPattern("Array, String, Sliding Window")).toBe("Sliding Window");
+            expect(resolvePrimaryPattern("Array, Dynamic Programming")).toBe("DP");
+            expect(resolvePrimaryPattern("Depth-First Search, Graph, Topological Sort")).toBe("Graphs");
+            expect(resolvePrimaryPattern("Tree, Depth-First Search, Binary Tree")).toBe("Trees");
+            expect(resolvePrimaryPattern("Array, Stack, Monotonic Stack")).toBe("Monotonic Stack");
+        });
+
+        it("caps visible due items at 3 and folds remaining items into catchUpItems grouped by pattern", () => {
+            const dueItems: PrioritizableProblem[] = Array.from({ length: 14 }, (_, idx) => {
+                const patternTopics =
+                    idx % 3 === 0
+                        ? "Array, Sliding Window"
+                        : idx % 3 === 1
+                          ? "Graph, Breadth-First Search"
+                          : "Dynamic Programming";
+                return createProblem({
+                    id: `due-${idx}`,
+                    currentReviewStage: 1,
+                    reviewCount: 1,
+                    nextReviewAt: new Date(`2026-10-${String(10 + idx).padStart(2, "0")}T10:00:00Z`),
+                    problem: { topics: patternTopics },
+                });
+            });
+
+            const result = selectDashboardDueQueue(dueItems, { limit: 3, now: fixedNow });
+
+            expect(result.totalDueCount).toBe(14);
+            expect(result.visibleItems).toHaveLength(3);
+            expect(result.catchUpItems).toHaveLength(11);
+            // Anchor is due-0 (Sliding Window), so top 3 should batch Sliding Window items together
+            expect(result.visibleItems.every((item) => item.primaryPattern === "Sliding Window")).toBe(true);
+            expect(result.visibleGroups).toHaveLength(1);
+            expect(result.visibleGroups[0].pattern).toBe("Sliding Window");
+            expect(result.catchUpGroups.length).toBeGreaterThanOrEqual(2);
+            expect(result.patternCounts).toEqual(
+                expect.arrayContaining([
+                    { pattern: "Sliding Window", count: 5 },
+                    { pattern: "Graphs", count: 5 },
+                    { pattern: "DP", count: 4 },
+                ]),
+            );
+        });
+
+        it("pairs a secondary pattern when the anchor pattern has only 1 due item", () => {
+            const dueItems: PrioritizableProblem[] = [
+                createProblem({
+                    id: "anchor-bs",
+                    currentReviewStage: 2,
+                    reviewCount: 2,
+                    nextReviewAt: new Date("2026-10-25T10:00:00Z"), // Rank 1 anchor
+                    problem: { topics: "Binary Search" },
+                }),
+                createProblem({
+                    id: "tp-only",
+                    currentReviewStage: 1,
+                    reviewCount: 1,
+                    nextReviewAt: new Date("2026-10-15T10:00:00Z"), // Rank 3 single Two Pointers
+                    problem: { topics: "Two Pointers" },
+                }),
+                createProblem({
+                    id: "graph-1",
+                    currentReviewStage: 1,
+                    reviewCount: 1,
+                    nextReviewAt: new Date("2026-10-18T10:00:00Z"),
+                    problem: { topics: "Graph, Topological Sort" },
+                }),
+                createProblem({
+                    id: "graph-2",
+                    currentReviewStage: 1,
+                    reviewCount: 1,
+                    nextReviewAt: new Date("2026-10-19T10:00:00Z"),
+                    problem: { topics: "Breadth-First Search, Graph" },
+                }),
+            ];
+
+            const result = selectDashboardDueQueue(dueItems, { limit: 3, now: fixedNow });
+            expect(result.visibleItems.map((i) => i.id)).toEqual(["anchor-bs", "graph-1", "graph-2"]);
+            expect(result.visibleGroups.map((g) => [g.pattern, g.items.length])).toEqual([
+                ["Binary Search", 1],
+                ["Graphs", 2],
+            ]);
+            expect(result.catchUpItems.map((i) => i.id)).toEqual(["tp-only"]);
+        });
+
+        it("supports filtering the due queue by a specific pattern chip", () => {
+            const dueItems: PrioritizableProblem[] = [
+                createProblem({ id: "sw-1", problem: { topics: "Sliding Window" } }),
+                createProblem({ id: "dp-1", problem: { topics: "Dynamic Programming" } }),
+                createProblem({ id: "sw-2", problem: { topics: "Sliding Window" } }),
+            ];
+
+            const result = selectDashboardDueQueue(dueItems, {
+                limit: 3,
+                pattern: "Sliding Window",
+                now: fixedNow,
+            });
+            expect(result.totalDueCount).toBe(3);
+            expect(result.filteredDueCount).toBe(2);
+            expect(result.visibleItems.map((i) => i.id)).toEqual(["sw-1", "sw-2"]);
+            expect(result.catchUpItems).toHaveLength(0);
         });
     });
 });
