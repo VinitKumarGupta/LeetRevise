@@ -61,7 +61,10 @@
 .goal { padding: 13px; background: var(--color-mint); border: 1px solid var(--accent-line); border-radius: 16px; }
 .goal .progress-track { background: #c9ddc3; }
 .goal-title, .goal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.goal-title { position: relative; margin-bottom: 10px; font-size: .8125rem; font-weight: 800; }
+.goal-title { position: relative; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; font-size: .8125rem; font-weight: 800; }
+.goal-title > div, .goal-title > span { white-space: nowrap; }
+.goal-title > div { gap: 0; }
+.goal-title h2 { gap: 4px; letter-spacing: -.02em; }
 .goal-title svg { width: 15px; height: 15px; }
 .goal-row { font-size: .75rem; font-weight: 700; }
 .goal-help-button { width: 24px; height: 24px; margin-block: -3px; }
@@ -339,6 +342,8 @@
 }
 
 /* Pattern filter chips, grouped due queue & Catch-up drawer */
+.pattern-filters summary { cursor: pointer; color: var(--color-muted); font-size: .8125rem; font-weight: 700; }
+.pattern-filters .pattern-chip-bar { margin-top: 8px; }
 .pattern-chip-bar {
   display: flex;
   flex-wrap: wrap;

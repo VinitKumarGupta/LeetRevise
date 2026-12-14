@@ -227,11 +227,6 @@ export const ProblemDetail: React.FC = () => {
                             #{pData.leetcodeProblemId}
                         </span>
                         <DifficultyBadge difficulty={pData.difficulty} />
-                        {problem.primaryPattern && (
-                            <span className="badge" data-tone="accent">
-                                {problem.primaryPattern}
-                            </span>
-                        )}
                         {isMastered && (
                             <span className="badge" data-tone="easy">
                                 <Award aria-hidden="true" /> Mastered
@@ -242,17 +237,6 @@ export const ProblemDetail: React.FC = () => {
                         )}
                     </div>
                     <h1 className="page-heading break-words">{pData.title}</h1>
-                    <div className="flex flex-wrap gap-1">
-                        {pData.topics
-                            .split(",")
-                            .map((topic: string) => topic.trim())
-                            .filter(Boolean)
-                            .map((topic: string) => (
-                                <span key={topic} className="badge">
-                                    {topic}
-                                </span>
-                            ))}
-                    </div>
                 </div>
                 <a
                     href={pData.url}

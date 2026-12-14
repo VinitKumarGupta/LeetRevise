@@ -353,11 +353,11 @@ function PatternGroupList({
 }) {
     return (
         <div className="grid gap-3">
-            {groups.map((group) => (
+            {groups.map((group, index) => (
                 <div key={group.pattern} className="pattern-group">
                     <div className="pattern-group-header">
                         <span className="badge" data-tone="accent">
-                            {group.pattern}
+                            Group {index + 1}
                         </span>
                         <span className="text-xs text-muted tabular-nums">
                             {group.items.length}{" "}
@@ -470,37 +470,40 @@ function DueQueueSection() {
 
             <div className="p-4 grid gap-4">
                 {patternCounts.length > 0 && (
-                    <div
-                        className="pattern-chip-bar"
-                        role="group"
-                        aria-label="Filter due queue by pattern"
-                    >
-                        <button
-                            type="button"
-                            className="pattern-chip"
-                            aria-pressed={selectedPattern === null}
-                            onClick={() => setSelectedPattern(null)}
+                    <details className="pattern-filters">
+                        <summary>Filter by pattern{selectedPattern && " · Active"}</summary>
+                        <div
+                            className="pattern-chip-bar"
+                            role="group"
+                            aria-label="Filter due queue by pattern"
                         >
-                            All ({totalDue})
-                        </button>
-                        {patternCounts.map(({ pattern, count }) => (
                             <button
-                                key={pattern}
                                 type="button"
                                 className="pattern-chip"
-                                aria-pressed={selectedPattern === pattern}
-                                onClick={() =>
-                                    setSelectedPattern(
-                                        selectedPattern === pattern
-                                            ? null
-                                            : pattern,
-                                    )
-                                }
+                                aria-pressed={selectedPattern === null}
+                                onClick={() => setSelectedPattern(null)}
                             >
-                                {pattern} ({count})
+                                All ({totalDue})
                             </button>
-                        ))}
-                    </div>
+                            {patternCounts.map(({ pattern, count }) => (
+                                <button
+                                    key={pattern}
+                                    type="button"
+                                    className="pattern-chip"
+                                    aria-pressed={selectedPattern === pattern}
+                                    onClick={() =>
+                                        setSelectedPattern(
+                                            selectedPattern === pattern
+                                                ? null
+                                                : pattern,
+                                        )
+                                    }
+                                >
+                                    {pattern} ({count})
+                                </button>
+                            ))}
+                        </div>
+                    </details>
                 )}
 
                 {isLoading ? (
@@ -806,18 +809,6 @@ export function Dashboard() {
                                                         problem.solvedAt,
                                                     )}
                                                 </time>
-                                                {problem.primaryPattern && (
-                                                    <>
-                                                        <span aria-hidden="true">
-                                                            ·
-                                                        </span>
-                                                        <span>
-                                                            {
-                                                                problem.primaryPattern
-                                                            }
-                                                        </span>
-                                                    </>
-                                                )}
                                             </div>
                                         </div>
                                         <div className="flex shrink-0 items-center gap-2">
