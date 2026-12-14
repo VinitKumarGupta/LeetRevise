@@ -115,21 +115,21 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         if (!mobileMenuOpen) return;
 
         menuClose.current?.focus();
-        const desktop = window.matchMedia('(min-width: 768px)');
+        const desktop = window.matchMedia("(min-width: 768px)");
         const onResize = () => {
             if (desktop.matches) closeMenu();
         };
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
+            if (event.key === "Escape") {
                 closeMenu();
                 requestAnimationFrame(() => menuToggle.current?.focus());
             }
         };
-        desktop.addEventListener('change', onResize);
-        window.addEventListener('keydown', onKeyDown);
+        desktop.addEventListener("change", onResize);
+        window.addEventListener("keydown", onKeyDown);
         return () => {
-            desktop.removeEventListener('change', onResize);
-            window.removeEventListener('keydown', onKeyDown);
+            desktop.removeEventListener("change", onResize);
+            window.removeEventListener("keydown", onKeyDown);
         };
     }, [mobileMenuOpen]);
 
@@ -145,8 +145,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                     <Brand onClick={closeMenu} />
                     <div className="flex items-center gap-2">
                         {dueCount > 0 && (
-                            <Link to="/queue" className="badge" data-tone="medium">
-                                <AlertTriangle aria-hidden="true" /> {dueCount} due
+                            <Link
+                                to="/queue"
+                                className="badge"
+                                data-tone="medium"
+                            >
+                                <AlertTriangle aria-hidden="true" /> {dueCount}{" "}
+                                due
                             </Link>
                         )}
                         <button
@@ -163,9 +168,19 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                     </div>
                 </header>
 
-                {mobileMenuOpen && <div className="mobile-backdrop" aria-hidden="true" onClick={dismissMenu} />}
+                {mobileMenuOpen && (
+                    <div
+                        className="mobile-backdrop"
+                        aria-hidden="true"
+                        onClick={dismissMenu}
+                    />
+                )}
 
-                <aside id="workspace-sidebar" className="sidebar" data-open={mobileMenuOpen}>
+                <aside
+                    id="workspace-sidebar"
+                    className="sidebar"
+                    data-open={mobileMenuOpen}
+                >
                     <div className="sidebar-brand">
                         <Brand onClick={closeMenu} />
                         <button
@@ -180,28 +195,49 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                     </div>
 
                     <nav className="sidebar-nav" aria-label="Main navigation">
-                        {navItems.map(({ name, path, icon: Icon, badge, external }) =>
-                            external ? (
-                                <a key={path} href={path} target="_blank" rel="noreferrer" onClick={dismissMenu} className="nav-item">
-                                    <Icon aria-hidden="true" />
-                                    <span className="truncate">{name}</span>
-                                    <ArrowUpRight className="nav-external" aria-hidden="true" />
-                                </a>
-                            ) : (
-                                <Link
-                                    key={path}
-                                    to={path}
-                                    aria-current={location.pathname === path ? 'page' : undefined}
-                                    onClick={closeMenu}
-                                    className="nav-item"
-                                >
-                                    <Icon aria-hidden="true" />
-                                    <span className="truncate">{name}</span>
-                                    {badge !== undefined && (
-                                        <span className="badge nav-count" data-tone="medium" aria-label={`${badge} due`}>{badge}</span>
-                                    )}
-                                </Link>
-                            ),
+                        {navItems.map(
+                            ({ name, path, icon: Icon, badge, external }) =>
+                                external ? (
+                                    <a
+                                        key={path}
+                                        href={path}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        onClick={dismissMenu}
+                                        className="nav-item"
+                                    >
+                                        <Icon aria-hidden="true" />
+                                        <span className="truncate">{name}</span>
+                                        <ArrowUpRight
+                                            className="nav-external"
+                                            aria-hidden="true"
+                                        />
+                                    </a>
+                                ) : (
+                                    <Link
+                                        key={path}
+                                        to={path}
+                                        aria-current={
+                                            location.pathname === path
+                                                ? "page"
+                                                : undefined
+                                        }
+                                        onClick={closeMenu}
+                                        className="nav-item"
+                                    >
+                                        <Icon aria-hidden="true" />
+                                        <span className="truncate">{name}</span>
+                                        {badge !== undefined && (
+                                            <span
+                                                className="badge nav-count"
+                                                data-tone="medium"
+                                                aria-label={`${badge} due`}
+                                            >
+                                                {badge}
+                                            </span>
+                                        )}
+                                    </Link>
+                                ),
                         )}
                     </nav>
 
@@ -213,41 +249,86 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                         />
 
                         <blockquote className="sidebar-quote">
-                            “Mastery isn’t cramming 10 problems in one sitting. It’s pacing your weekly budget and revisiting patterns on the 3 → 10 → 28 → 60 rhythm.”
+                            "Show up for one problem, even on the days your
+                            brain feels slow; the habit matters more than the
+                            score."
                         </blockquote>
 
                         <div className="sidebar-account">
-                            <div className="avatar" aria-hidden="true">{user?.name.charAt(0).toUpperCase()}</div>
+                            <div className="avatar" aria-hidden="true">
+                                {user?.name.charAt(0).toUpperCase()}
+                            </div>
                             <div className="grid min-w-0 gap-0.5">
-                                <span className="truncate text-xs font-semibold">{user?.name}</span>
-                                <span className="truncate text-[11px] text-muted" title={user?.email}>{user?.email}</span>
+                                <span className="truncate text-xs font-semibold">
+                                    {user?.name}
+                                </span>
+                                <span
+                                    className="truncate text-[11px] text-muted"
+                                    title={user?.email}
+                                >
+                                    {user?.email}
+                                </span>
                             </div>
                         </div>
-                        <button type="button" className="button button-ghost button-small sign-out" onClick={handleLogout}>
+                        <button
+                            type="button"
+                            className="button button-ghost button-small sign-out"
+                            onClick={handleLogout}
+                        >
                             <LogOut aria-hidden="true" />
                             Sign Out
                         </button>
                     </div>
                 </aside>
 
-                <main ref={mainContent} className="app-main" inert={mobileMenuOpen}>
+                <main
+                    ref={mainContent}
+                    className="app-main"
+                    inert={mobileMenuOpen}
+                >
                     <div className="page-content">{children}</div>
                 </main>
             </div>
 
             {dailyMessage && (
-                <Modal onClose={() => setDailyMessage(null)} aria-labelledby="daily-welcome-title" aria-describedby="daily-welcome-description">
+                <Modal
+                    onClose={() => setDailyMessage(null)}
+                    aria-labelledby="daily-welcome-title"
+                    aria-describedby="daily-welcome-description"
+                >
                     <div className="flex items-start gap-3">
-                        <span className="section-icon"><Sparkles aria-hidden="true" /></span>
+                        <span className="section-icon">
+                            <Sparkles aria-hidden="true" />
+                        </span>
                         <div className="min-w-0 flex-1">
-                            <h2 id="daily-welcome-title" className="panel-heading">Welcome back!</h2>
-                            <p id="daily-welcome-description" className="mt-2 text-sm text-muted">{dailyMessage}</p>
+                            <h2
+                                id="daily-welcome-title"
+                                className="panel-heading"
+                            >
+                                Welcome back!
+                            </h2>
+                            <p
+                                id="daily-welcome-description"
+                                className="mt-2 text-sm text-muted"
+                            >
+                                {dailyMessage}
+                            </p>
                         </div>
-                        <button type="button" className="icon-button -mr-1 -mt-1" aria-label="Close daily message" onClick={() => setDailyMessage(null)}>
+                        <button
+                            type="button"
+                            className="icon-button -mr-1 -mt-1"
+                            aria-label="Close daily message"
+                            onClick={() => setDailyMessage(null)}
+                        >
                             <X aria-hidden="true" />
                         </button>
                     </div>
-                    <button type="button" className="button button-primary mt-5 w-full" onClick={() => setDailyMessage(null)} autoFocus>
+                    <button
+                        type="button"
+                        className="button button-primary mt-5 w-full"
+                        onClick={() => setDailyMessage(null)}
+                        autoFocus
+                    >
                         Start revising
                     </button>
                 </Modal>
