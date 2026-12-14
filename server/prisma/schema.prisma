@@ -9,19 +9,23 @@ generator client {
 }
 
 model User {
-  id               String          @id @default(uuid())
-  name             String
-  email            String          @unique
-  passwordHash     String
-  leetcodeUsername String?
-  timezone         String          @default("UTC")
-  reminderTime     String          @default("09:00")
-  revisionEmailsPaused Boolean     @default(false)
-  showLeaderboardUsername Boolean  @default(false)
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  solvedProblems   SolvedProblem[]
-  syncLogs         SyncLog[]
+  id                      String          @id @default(uuid())
+  name                    String
+  email                   String          @unique
+  passwordHash            String
+  leetcodeUsername        String?
+  timezone                String          @default("UTC")
+  reminderTime            String          @default("09:00")
+  revisionEmailsPaused    Boolean         @default(false)
+  showLeaderboardUsername Boolean         @default(false)
+  pacePreset              String          @default("balanced") // "steady", "balanced", "push", "custom"
+  weeklyNewTarget         Int             @default(10)
+  weeklyReviewTarget      Int             @default(10)
+  weeklyRestDays          Int             @default(2)
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+  solvedProblems          SolvedProblem[]
+  syncLogs                SyncLog[]
 }
 
 model Problem {
@@ -32,6 +36,7 @@ model Problem {
   difficulty        String          // "Easy", "Medium", "Hard"
   url               String
   topics            String          // Comma-separated list of topics (e.g. "Arrays,Hash Table")
+  primaryPattern    String?         // Canonical primary pattern tag (e.g. "Sliding Window", "DP")
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   solvedProblems    SolvedProblem[]
@@ -42,12 +47,15 @@ model SolvedProblem {
   userId             String
   problemId          String
   solvedAt           DateTime        @default(now())
-  currentReviewStage Int             @default(0) // Stage index: 0, 1, 2, 3, 4, 5
+  currentReviewStage Int             @default(0) // Stage index: 0 (3d), 1 (10d), 2 (28d), 3 (60d)
   nextReviewAt       DateTime
   lastReviewedAt     DateTime?
   reviewCount        Int             @default(0)
   status             String          @default("active") // "active", "completed", "paused"
   isStarred          Boolean         @default(false)
+  noteTrigger        String?
+  noteInvariant      String?
+  noteEdgeCase       String?
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
   user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
