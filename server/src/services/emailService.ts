@@ -1,3 +1,5 @@
+import { getStageIntervalDays, normalizeReviewStage, STAGE_INTERVALS } from '../utils/scheduler.js';
+
 interface ProblemSummary {
     id: string;
     title: string;
@@ -138,7 +140,9 @@ export class EmailService {
                     text: "#3c4043",
                 };
 
-                const leetReviseProblemUrl = `${appUrl}/problems/${p.id}`;
+                const leetReviseProblemUrl = `${appUrl}/problem/${p.id}`;
+                const normalizedStage = normalizeReviewStage(p.currentReviewStage);
+                const stageInterval = getStageIntervalDays(normalizedStage);
 
                 return `
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; border-collapse: separate; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
@@ -153,7 +157,7 @@ export class EmailService {
                                 <span style="display: inline-block; background: ${diff.bg}; color: ${diff.text}; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; margin-right: 6px;">
                                     ${p.difficulty}
                                 </span>
-                                <span style="font-size: 12px; color: #64748b; font-weight: 500;">Stage ${p.currentReviewStage + 1} of 6</span>
+                                <span style="font-size: 12px; color: #64748b; font-weight: 500;">Step ${normalizedStage + 1} of ${STAGE_INTERVALS.length} · Day ${stageInterval}</span>
                             </div>
                         </td>
                     </tr>
@@ -182,7 +186,7 @@ export class EmailService {
                             text: "#3c4043",
                         };
 
-                        const leetReviseProblemUrl = `${appUrl}/problems/${p.id}`;
+                        const leetReviseProblemUrl = `${appUrl}/problem/${p.id}`;
 
                         // Calculate "solved X days ago" from solvedAt
                         let solvedAgoText = "Solved a while ago";

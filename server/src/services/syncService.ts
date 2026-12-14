@@ -1,5 +1,6 @@
 import db from '../db.js';
-import { calculateNextReview } from '../utils/scheduler.js';
+import { scheduleInitialReview } from '../utils/scheduler.js';
+import { resolvePrimaryPattern } from '../utils/patterns.js';
 
 const LEETCODE_GRAPHQL_URL = 'https://leetcode.com/graphql';
 const MAX_NEW_PROBLEMS_PER_SYNC = 6;
@@ -180,6 +181,7 @@ export async function syncUserSubmissions(userId: string, username: string): Pro
         try {
           const details = await fetchQuestionDetails(titleSlug);
           const topics = details.topicTags.map((t) => t.name).join(', ') || 'General';
+          const primaryPattern = resolvePrimaryPattern(topics);
 
           problem = await db.problem.create({
             data: {
@@ -189,6 +191,7 @@ export async function syncUserSubmissions(userId: string, username: string): Pro
               difficulty: details.difficulty,
               url: `https://leetcode.com/problems/${titleSlug}/`,
               topics,
+              primaryPattern,
             },
           });
         } catch (err) {
@@ -200,8 +203,8 @@ export async function syncUserSubmissions(userId: string, username: string): Pro
       // Create SolvedProblem entry for the user
       const solvedAt = new Date(parseInt(sub.timestamp) * 1000);
       
-      // Calculate first review: 1 day after solving
-      const { nextReviewAt } = calculateNextReview(0, 'easy', solvedAt);
+      // Schedule initial review: 3 days after solving (Stage 0)
+      const { nextReviewAt } = scheduleInitialReview(solvedAt);
 
       await db.solvedProblem.create({
         data: {

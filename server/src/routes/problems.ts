@@ -2,33 +2,90 @@ import { Router } from "express";
 import { z } from "zod";
 import db from "../db.js";
 import { authenticateToken, AuthenticatedRequest } from "../middleware/auth.js";
-import { calculateNextReview } from "../utils/scheduler.js";
-import { compareProblemsByPriority } from "../utils/priority.js";
+import {
+    calculateNextReview,
+    getStageIntervalDays,
+    normalizeReviewStage,
+} from "../utils/scheduler.js";
+import {
+    compareProblemsByPriority,
+    selectDashboardDueQueue,
+} from "../utils/priority.js";
+import { groupByPattern, resolvePrimaryPattern } from "../utils/patterns.js";
 
 const router = Router();
 
 const reviewSchema = z.object({
     result: z.enum(["easy", "effort", "forgot", "skipped"]),
     notes: z.string().optional(),
+    trigger: z.string().optional(),
+    invariant: z.string().optional(),
+    edgeCase: z.string().optional(),
 });
 
 const updateNotesSchema = z.object({
-    notes: z.string(),
+    notes: z.string().optional(),
+    trigger: z.string().optional(),
+    invariant: z.string().optional(),
+    edgeCase: z.string().optional(),
 });
 
 const updateStatusSchema = z.object({
     status: z.enum(["active", "paused", "completed"]),
 });
 
+const updatePatternSchema = z.object({
+    primaryPattern: z.string().trim().min(1, "Pattern tag is required").max(40),
+});
+
 const toggleStarSchema = z.object({
     starred: z.boolean(),
 });
 
-// GET ALL USER PROBLEMS (with search, filter, sorting)
+function buildStructuredNotes(
+    solvedProblem: {
+        noteTrigger?: string | null;
+        noteInvariant?: string | null;
+        noteEdgeCase?: string | null;
+    },
+    history?: Array<{ notes?: string | null }>,
+) {
+    const trigger = solvedProblem.noteTrigger ?? "";
+    const invariant = solvedProblem.noteInvariant ?? "";
+    const edgeCase = solvedProblem.noteEdgeCase ?? "";
+    const hasStructured = Boolean(
+        trigger.trim() || invariant.trim() || edgeCase.trim(),
+    );
+    const legacyNotes =
+        history?.find((h) => h.notes && h.notes.trim())?.notes?.trim() ?? "";
+
+    return {
+        trigger,
+        invariant: hasStructured ? invariant : legacyNotes,
+        edgeCase,
+        legacyMigrated: !hasStructured && Boolean(legacyNotes),
+    };
+}
+
+function formatHistoryNoteSnapshot(fields: {
+    trigger?: string;
+    invariant?: string;
+    edgeCase?: string;
+    notes?: string;
+}): string | undefined {
+    const parts: string[] = [];
+    if (fields.trigger?.trim()) parts.push(`Trigger: ${fields.trigger.trim()}`);
+    if (fields.invariant?.trim()) parts.push(`Invariant: ${fields.invariant.trim()}`);
+    if (fields.edgeCase?.trim()) parts.push(`Edge case: ${fields.edgeCase.trim()}`);
+    if (parts.length > 0) return parts.join("\n");
+    return fields.notes?.trim() ? fields.notes : undefined;
+}
+
+// GET ALL USER PROBLEMS (with search, filter, sorting, pattern grouping)
 router.get("/", authenticateToken, async (req: AuthenticatedRequest, res) => {
     try {
         const userId = req.user!.id;
-        const { search, difficulty, status, sortBy } = req.query;
+        const { search, difficulty, status, sortBy, pattern } = req.query;
 
         // Build Prisma query clauses
         const whereClause: any = {
@@ -46,19 +103,19 @@ router.get("/", authenticateToken, async (req: AuthenticatedRequest, res) => {
             };
         }
 
-        // Filter by search query (title, topic)
+        // Filter by search query (title, topic, primaryPattern)
         if (search && (search as string).trim() !== "") {
             const searchStr = (search as string).trim();
             whereClause.problem = {
                 ...whereClause.problem,
                 OR: [
-                    { title: { contains: searchStr } },
-                    { topics: { contains: searchStr } },
+                    { title: { contains: searchStr, mode: "insensitive" } },
+                    { topics: { contains: searchStr, mode: "insensitive" } },
+                    { primaryPattern: { contains: searchStr, mode: "insensitive" } },
                 ],
             };
         }
 
-        // Fetch all user solved problems first to filter dynamically by status (since SQLite doesn't let us easily query complex date math logic directly in SQL without raw queries)
         let solvedProblems = await db.solvedProblem.findMany({
             where: whereClause,
             include: {
@@ -73,14 +130,13 @@ router.get("/", authenticateToken, async (req: AuthenticatedRequest, res) => {
             now.getDate(),
         );
 
-        // Map status/due criteria
-        // status: due, overdue, upcoming, completed, paused
+        // Map status/due criteria before pattern counts so chip counts match current tab
         if (status) {
             solvedProblems = solvedProblems.filter((item) => {
                 if (status === "starred") return item.isStarred;
                 if (status === "completed") return item.status === "completed";
                 if (status === "paused") return item.status === "paused";
-                if (item.status !== "active") return false; // for active states
+                if (item.status !== "active") return false;
 
                 const nextReview = new Date(item.nextReviewAt);
                 if (status === "due") {
@@ -96,8 +152,8 @@ router.get("/", authenticateToken, async (req: AuthenticatedRequest, res) => {
             });
         }
 
-        // Differentiate due/overdue status for UI metadata
-        const items = solvedProblems.map((item) => {
+        // Resolve canonical primaryPattern and dueStatus
+        let items = solvedProblems.map((item) => {
             const nextReview = new Date(item.nextReviewAt);
             let itemDueStatus:
                 | "due"
@@ -111,33 +167,63 @@ router.get("/", authenticateToken, async (req: AuthenticatedRequest, res) => {
             else if (nextReview < startOfToday) itemDueStatus = "overdue";
             else if (nextReview <= now) itemDueStatus = "due";
 
+            const primaryPattern = resolvePrimaryPattern(
+                item.problem.topics,
+                item.problem.primaryPattern,
+            );
+            const normalizedStage = normalizeReviewStage(item.currentReviewStage);
+
             return {
                 ...item,
+                currentReviewStage: normalizedStage,
+                intervalDays: getStageIntervalDays(normalizedStage),
+                primaryPattern,
                 dueStatus: itemDueStatus,
             };
         });
 
+        // Compute pattern counts across the status-filtered items
+        const patternCountMap = new Map<string, number>();
+        for (const item of items) {
+            patternCountMap.set(
+                item.primaryPattern,
+                (patternCountMap.get(item.primaryPattern) ?? 0) + 1,
+            );
+        }
+        const patternCounts = Array.from(patternCountMap.entries())
+            .map(([p, count]) => ({ pattern: p, count }))
+            .sort((a, b) => b.count - a.count);
+
+        // Optional pattern filter
+        if (pattern && (pattern as string).trim() !== "") {
+            const targetPattern = (pattern as string).trim();
+            items = items.filter((item) => item.primaryPattern === targetPattern);
+        }
+
         // Sorting
-        // sortBy: priority, due_asc, due_desc, diff_asc, diff_desc, date_asc, date_desc
         if (sortBy === "due_asc") {
-            items.sort((a, b) =>
-                new Date(a.nextReviewAt).getTime() -
-                new Date(b.nextReviewAt).getTime()
+            items.sort(
+                (a, b) =>
+                    new Date(a.nextReviewAt).getTime() -
+                    new Date(b.nextReviewAt).getTime(),
             );
         } else if (sortBy === "due_desc") {
-            items.sort((a, b) =>
-                new Date(b.nextReviewAt).getTime() -
-                new Date(a.nextReviewAt).getTime()
+            items.sort(
+                (a, b) =>
+                    new Date(b.nextReviewAt).getTime() -
+                    new Date(a.nextReviewAt).getTime(),
             );
         } else if (sortBy === "date_asc") {
-            items.sort((a, b) =>
-                new Date(a.solvedAt).getTime() -
-                new Date(b.solvedAt).getTime()
+            items.sort(
+                (a, b) =>
+                    new Date(a.solvedAt).getTime() -
+                    new Date(b.solvedAt).getTime(),
             );
         } else if (sortBy === "date_desc") {
-            items.sort((a, b) =>
-                new Date(b.solvedAt).getTime() -
-                new Date(a.solvedAt).getTime()
+            items.sort(
+                (a, b) =>
+                    new Date(b.solvedAt).getTime() -
+                    new Date(a.solvedAt).getTime(),
             );
         } else if (sortBy === "diff_asc" || sortBy === "diff_desc") {
             const diffWeight = { Easy: 1, Medium: 2, Hard: 3 };
@@ -155,16 +241,80 @@ router.get("/", authenticateToken, async (req: AuthenticatedRequest, res) => {
                     : weightB - weightA;
             });
         } else {
-            // Default & 'priority': Prioritize scheduled revisions due today, then overdue scheduled revisions, then backlog
             items.sort((a, b) => compareProblemsByPriority(a, b, now));
         }
 
-        return res.json({ problems: items });
+        return res.json({
+            problems: items,
+            patternGroups: groupByPattern(items),
+            patternCounts,
+        });
     } catch (error) {
         console.error("Fetch solved problems error:", error);
         return res.status(500).json({ message: "Internal server error" });
     }
 });
+
+// GET CAPPED & PATTERN-GROUPED DUE QUEUE FOR DASHBOARD
+router.get(
+    "/dashboard-queue",
+    authenticateToken,
+    async (req: AuthenticatedRequest, res) => {
+        try {
+            const userId = req.user!.id;
+            const pattern = (req.query.pattern as string | undefined) || null;
+            const requestedLimit = Number(req.query.limit ?? 3);
+            const limit = Number.isFinite(requestedLimit)
+                ? Math.max(1, Math.min(5, Math.round(requestedLimit)))
+                : 3;
+
+            const now = new Date();
+            const startOfToday = new Date(
+                now.getFullYear(),
+                now.getMonth(),
+                now.getDate(),
+            );
+
+            const activeDue = await db.solvedProblem.findMany({
+                where: {
+                    userId,
+                    status: "active",
+                    nextReviewAt: { lte: now },
+                },
+                include: {
+                    problem: true,
+                },
+            });
+
+            const enriched = activeDue.map((item) => {
+                const nextReview = new Date(item.nextReviewAt);
+                const dueStatus = nextReview < startOfToday ? "overdue" : "due";
+                const normalizedStage = normalizeReviewStage(item.currentReviewStage);
+                return {
+                    ...item,
+                    currentReviewStage: normalizedStage,
+                    intervalDays: getStageIntervalDays(normalizedStage),
+                    dueStatus,
+                    primaryPattern: resolvePrimaryPattern(
+                        item.problem.topics,
+                        item.problem.primaryPattern,
+                    ),
+                };
+            });
+
+            const selection = selectDashboardDueQueue(enriched, {
+                limit,
+                pattern,
+                now,
+            });
+
+            return res.json(selection);
+        } catch (error) {
+            console.error("Fetch dashboard due queue error:", error);
+            return res.status(500).json({ message: "Internal server error" });
+        }
+    },
+);
 
 // GET SINGLE PROBLEM DETAILS
 router.get(
@@ -211,9 +361,25 @@ router.get(
             else if (nextReview < startOfToday) dueStatus = "overdue";
             else if (nextReview <= now) dueStatus = "due";
 
+            const normalizedStage = normalizeReviewStage(
+                solvedProblem.currentReviewStage,
+            );
+            const primaryPattern = resolvePrimaryPattern(
+                solvedProblem.problem.topics,
+                solvedProblem.problem.primaryPattern,
+            );
+            const structuredNotes = buildStructuredNotes(
+                solvedProblem,
+                solvedProblem.history,
+            );
+
             return res.json({
                 problem: {
                     ...solvedProblem,
+                    currentReviewStage: normalizedStage,
+                    intervalDays: getStageIntervalDays(normalizedStage),
+                    primaryPattern,
+                    structuredNotes,
                     dueStatus,
                 },
             });
@@ -232,7 +398,8 @@ router.post(
         try {
             const userId = req.user!.id;
             const id = req.params.id as string;
-            const { result, notes } = reviewSchema.parse(req.body);
+            const { result, notes, trigger, invariant, edgeCase } =
+                reviewSchema.parse(req.body);
 
             const solvedProblem = await db.solvedProblem.findFirst({
                 where: { id, userId },
@@ -244,8 +411,30 @@ router.post(
                     .json({ message: "Problem tracking record not found" });
             }
 
-            const currentStage = solvedProblem.currentReviewStage;
+            const currentStage = normalizeReviewStage(
+                solvedProblem.currentReviewStage,
+            );
             const next = calculateNextReview(currentStage, result, new Date());
+
+            const nextStatus = next.mastered
+                ? "completed"
+                : solvedProblem.status === "paused" ||
+                    solvedProblem.status === "completed"
+                  ? "active"
+                  : solvedProblem.status;
+
+            const noteData: Record<string, string | undefined> = {};
+            if (trigger !== undefined) noteData.noteTrigger = trigger;
+            if (invariant !== undefined) noteData.noteInvariant = invariant;
+            else if (
+                notes !== undefined &&
+                !solvedProblem.noteTrigger &&
+                !solvedProblem.noteInvariant &&
+                !solvedProblem.noteEdgeCase
+            ) {
+                noteData.noteInvariant = notes;
+            }
+            if (edgeCase !== undefined) noteData.noteEdgeCase = edgeCase;
 
             // Update the solved problem record
             const updated = await db.solvedProblem.update({
@@ -255,11 +444,8 @@ router.post(
                     nextReviewAt: next.nextReviewAt,
                     lastReviewedAt: new Date(),
                     reviewCount: { increment: 1 },
-                    // Automatically set status to active if they were paused
-                    status:
-                        solvedProblem.status === "paused"
-                            ? "active"
-                            : solvedProblem.status,
+                    status: nextStatus,
+                    ...noteData,
                 },
             });
 
@@ -268,12 +454,21 @@ router.post(
                 data: {
                     solvedProblemId: id,
                     result,
-                    notes,
+                    notes: formatHistoryNoteSnapshot({
+                        trigger,
+                        invariant,
+                        edgeCase,
+                        notes,
+                    }),
                 },
             });
 
             return res.json({
-                message: "Review logged successfully",
+                message: next.mastered
+                    ? "Problem mastered and graduated from the active queue!"
+                    : "Review logged successfully",
+                mastered: next.mastered,
+                intervalDays: next.intervalDays,
                 solvedProblem: updated,
                 historyEntry,
             });
@@ -289,7 +484,7 @@ router.post(
     },
 );
 
-// UPDATE PERSONAL NOTES FOR A PROBLEM
+// UPDATE STRUCTURED PERSONAL NOTES FOR A PROBLEM
 router.patch(
     "/:id/notes",
     authenticateToken,
@@ -297,7 +492,8 @@ router.patch(
         try {
             const userId = req.user!.id;
             const id = req.params.id as string;
-            const { notes } = updateNotesSchema.parse(req.body);
+            const { notes, trigger, invariant, edgeCase } =
+                updateNotesSchema.parse(req.body);
 
             const solvedProblem = await db.solvedProblem.findFirst({
                 where: { id, userId },
@@ -309,34 +505,34 @@ router.patch(
                     .json({ message: "Problem tracking record not found" });
             }
 
-            // Notes are saved directly in the history or on a per-review level.
-            // To support a persistent general note for the SolvedProblem itself, let's save it by creating or updating the latest review history note, or let's support general problem notes.
-            // Wait, in our schema, notes is on ReviewHistory.
-            // If the user wants to update the notes on the problem, we can find the latest ReviewHistory entry and update it, OR create a dummy review history entry of type "skipped/notes" to hold it, or update the solved problem's latest note.
-            // Wait! Let's check: the schema defines `notes` in `ReviewHistory`. Let's write the note updating logic:
-            // If there is an existing history entry, we can edit its notes, or create an entry if none exists.
-            // To keep it simple, let's find the latest review history entry. If it exists, update it. If not, create a placeholder history entry.
-            const latestHistory = await db.reviewHistory.findFirst({
-                where: { solvedProblemId: id },
-                orderBy: { reviewedAt: "desc" },
+            const hasStructuredInput =
+                trigger !== undefined ||
+                invariant !== undefined ||
+                edgeCase !== undefined;
+
+            const updated = await db.solvedProblem.update({
+                where: { id },
+                data: hasStructuredInput
+                    ? {
+                          ...(trigger !== undefined
+                              ? { noteTrigger: trigger }
+                              : {}),
+                          ...(invariant !== undefined
+                              ? { noteInvariant: invariant }
+                              : {}),
+                          ...(edgeCase !== undefined
+                              ? { noteEdgeCase: edgeCase }
+                              : {}),
+                      }
+                    : {
+                          noteInvariant: notes ?? "",
+                      },
             });
 
-            if (latestHistory) {
-                await db.reviewHistory.update({
-                    where: { id: latestHistory.id },
-                    data: { notes },
-                });
-            } else {
-                await db.reviewHistory.create({
-                    data: {
-                        solvedProblemId: id,
-                        result: "skipped",
-                        notes: notes || "",
-                    },
-                });
-            }
-
-            return res.json({ message: "Notes updated successfully" });
+            return res.json({
+                message: "Notes updated successfully",
+                structuredNotes: buildStructuredNotes(updated),
+            });
         } catch (error: any) {
             if (error instanceof z.ZodError) {
                 return res
@@ -344,6 +540,48 @@ router.patch(
                     .json({ message: error.errors[0].message });
             }
             console.error("Notes update error:", error);
+            return res.status(500).json({ message: "Internal server error" });
+        }
+    },
+);
+
+// UPDATE PRIMARY PATTERN TAG FOR A PROBLEM
+router.patch(
+    "/:id/pattern",
+    authenticateToken,
+    async (req: AuthenticatedRequest, res) => {
+        try {
+            const userId = req.user!.id;
+            const id = req.params.id as string;
+            const { primaryPattern } = updatePatternSchema.parse(req.body);
+
+            const solvedProblem = await db.solvedProblem.findFirst({
+                where: { id, userId },
+                select: { problemId: true },
+            });
+
+            if (!solvedProblem) {
+                return res
+                    .status(404)
+                    .json({ message: "Problem tracking record not found" });
+            }
+
+            const updatedProblem = await db.problem.update({
+                where: { id: solvedProblem.problemId },
+                data: { primaryPattern },
+            });
+
+            return res.json({
+                message: "Primary pattern updated",
+                primaryPattern: updatedProblem.primaryPattern,
+            });
+        } catch (error: any) {
+            if (error instanceof z.ZodError) {
+                return res
+                    .status(400)
+                    .json({ message: error.errors[0].message });
+            }
+            console.error("Pattern update error:", error);
             return res.status(500).json({ message: "Internal server error" });
         }
     },

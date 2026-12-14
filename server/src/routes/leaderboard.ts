@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import db from '../db.js';
 import { authenticateTokenOptional, AuthenticatedRequest } from '../middleware/auth.js';
+import { calculateWeeklyStreak, PacePreset } from '../utils/weeklyGoal.js';
 
 const router = Router();
 
@@ -40,50 +41,6 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-// Compute active streak from review & solve activity dates
-function calculateStreak(dates: Date[]): number {
-  if (dates.length === 0) return 0;
-
-  const now = new Date();
-  const dateStrings = Array.from(
-    new Set(
-      dates.map((d) => {
-        const dt = new Date(d);
-        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-      })
-    )
-  ).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
-
-  if (dateStrings.length === 0) return 0;
-
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
-
-  if (dateStrings[0] !== todayStr && dateStrings[0] !== yesterdayStr) {
-    return 0;
-  }
-
-  let streak = 1;
-  let prevDate = new Date(dateStrings[0]);
-
-  for (let i = 1; i < dateStrings.length; i++) {
-    const currDate = new Date(dateStrings[i]);
-    const diffTime = Math.abs(prevDate.getTime() - currDate.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 1) {
-      streak++;
-    } else if (diffDays > 1) {
-      break;
-    }
-    prevDate = currDate;
-  }
-
-  return streak;
-}
-
 // GET /api/leaderboard - Real database users only
 router.get('/', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -107,6 +64,11 @@ router.get('/', authenticateTokenOptional, async (req: AuthenticatedRequest, res
         name: true,
         leetcodeUsername: true,
         showLeaderboardUsername: true,
+        timezone: true,
+        pacePreset: true,
+        weeklyNewTarget: true,
+        weeklyReviewTarget: true,
+        weeklyRestDays: true,
         createdAt: true,
         solvedProblems: {
           select: {
@@ -126,6 +88,7 @@ router.get('/', authenticateTokenOptional, async (req: AuthenticatedRequest, res
       },
     });
 
+    const now = new Date();
     const entries = dbUsers.map((user) => {
       // Filter solved problems by timeframe if requested
       const userSolved = filterDate
@@ -137,11 +100,18 @@ router.get('/', authenticateTokenOptional, async (req: AuthenticatedRequest, res
         ? allReviews.filter((r) => new Date(r.reviewedAt) >= filterDate!)
         : allReviews;
 
-      // Activity dates for streak
-      const activityDates: Date[] = [];
-      allReviews.forEach((r) => activityDates.push(new Date(r.reviewedAt)));
-      user.solvedProblems.forEach((p) => activityDates.push(new Date(p.solvedAt)));
-      const streak = calculateStreak(activityDates);
+      // Weekly-budget-aware streak (falls back gracefully when user fields aren't selected in tests)
+      const { currentStreak: streak } = calculateWeeklyStreak(
+        user.solvedProblems,
+        user.timezone ?? 'UTC',
+        now,
+        {
+          pacePreset: (user.pacePreset as PacePreset) ?? 'balanced',
+          weeklyNewTarget: user.weeklyNewTarget ?? 10,
+          weeklyReviewTarget: user.weeklyReviewTarget ?? 10,
+          weeklyRestDays: user.weeklyRestDays ?? 2,
+        }
+      );
 
       const solvedCount = userSolved.length;
       const completedCount = userSolved.filter(

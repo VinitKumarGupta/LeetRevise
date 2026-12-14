@@ -3,7 +3,8 @@ import { z } from 'zod';
 import db from '../db.js';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js';
 import { syncUserSubmissions } from '../services/syncService.js';
-import { calculateNextReview } from '../utils/scheduler.js';
+import { scheduleInitialReview } from '../utils/scheduler.js';
+import { resolvePrimaryPattern } from '../utils/patterns.js';
 import { resolveSolveDate } from '../utils/localDay.js';
 
 const router = Router();
@@ -105,6 +106,7 @@ router.post('/manual', authenticateToken, async (req: AuthenticatedRequest, res)
     if (!problem) {
       // If we have custom fields provided by manual fallback form, create it
       if (body.title && body.difficulty) {
+        const topics = body.topics || 'General';
         problem = await db.problem.create({
           data: {
             leetcodeProblemId: `manual-${Date.now()}`,
@@ -112,7 +114,8 @@ router.post('/manual', authenticateToken, async (req: AuthenticatedRequest, res)
             titleSlug: slug,
             difficulty: body.difficulty,
             url: body.url || `https://leetcode.com/problems/${slug}/`,
-            topics: body.topics || 'General',
+            topics,
+            primaryPattern: resolvePrimaryPattern(topics),
           },
         });
       } else {
@@ -151,6 +154,7 @@ router.post('/manual', authenticateToken, async (req: AuthenticatedRequest, res)
           }
 
           const q = resJson.data.question;
+          const topics = q.topicTags.map((t: any) => t.name).join(', ') || 'General';
           problem = await db.problem.create({
             data: {
               leetcodeProblemId: q.questionId,
@@ -158,7 +162,8 @@ router.post('/manual', authenticateToken, async (req: AuthenticatedRequest, res)
               titleSlug: slug,
               difficulty: q.difficulty,
               url: `https://leetcode.com/problems/${slug}/`,
-              topics: q.topicTags.map((t: any) => t.name).join(', ') || 'General',
+              topics,
+              primaryPattern: resolvePrimaryPattern(topics),
             },
           });
         } catch (error) {
@@ -171,8 +176,8 @@ router.post('/manual', authenticateToken, async (req: AuthenticatedRequest, res)
       }
     }
 
-    // Schedule next review (Stage 0, 1 day interval)
-    const { nextReviewAt } = calculateNextReview(0, 'easy', solvedAt);
+    // Schedule initial review (Stage 0, 3-day interval)
+    const { nextReviewAt } = scheduleInitialReview(solvedAt);
 
     const solvedProblem = await db.solvedProblem.create({
       data: {

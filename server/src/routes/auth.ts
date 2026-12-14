@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import db from '../db.js';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js';
+import { PACE_PRESETS, PacePreset } from '../utils/weeklyGoal.js';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'leetcode-revision-tracker-secret-key-12345!';
@@ -26,7 +27,43 @@ const profileUpdateSchema = z.object({
   reminderTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, 'Time must be in HH:MM format').optional(),
   revisionEmailsPaused: z.boolean().optional(),
   showLeaderboardUsername: z.boolean().optional(),
+  pacePreset: z.enum(['steady', 'balanced', 'push', 'custom']).optional(),
+  weeklyNewTarget: z.number().int().min(1).max(100).optional(),
+  weeklyReviewTarget: z.number().int().min(1).max(100).optional(),
+  weeklyRestDays: z.number().int().min(1).max(2).optional(),
 });
+
+const userProfileSelect = {
+  id: true,
+  name: true,
+  email: true,
+  leetcodeUsername: true,
+  timezone: true,
+  reminderTime: true,
+  revisionEmailsPaused: true,
+  showLeaderboardUsername: true,
+  pacePreset: true,
+  weeklyNewTarget: true,
+  weeklyReviewTarget: true,
+  weeklyRestDays: true,
+};
+
+function formatUserResponse(user: any) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    leetcodeUsername: user.leetcodeUsername,
+    timezone: user.timezone,
+    reminderTime: user.reminderTime,
+    revisionEmailsPaused: user.revisionEmailsPaused,
+    showLeaderboardUsername: user.showLeaderboardUsername,
+    pacePreset: user.pacePreset ?? 'balanced',
+    weeklyNewTarget: user.weeklyNewTarget ?? 10,
+    weeklyReviewTarget: user.weeklyReviewTarget ?? 10,
+    weeklyRestDays: user.weeklyRestDays ?? 2,
+  };
+}
 
 // Helper to sign JWT and set cookie
 function sendTokenResponse(user: { id: string; email: string }, res: Response) {
@@ -68,16 +105,7 @@ router.post('/register', async (req, res) => {
 
     return res.status(201).json({
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        leetcodeUsername: user.leetcodeUsername,
-        timezone: user.timezone,
-        reminderTime: user.reminderTime,
-        revisionEmailsPaused: user.revisionEmailsPaused,
-        showLeaderboardUsername: user.showLeaderboardUsername,
-      },
+      user: formatUserResponse(user),
     });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
@@ -107,16 +135,7 @@ router.post('/login', async (req, res) => {
 
     return res.json({
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        leetcodeUsername: user.leetcodeUsername,
-        timezone: user.timezone,
-        reminderTime: user.reminderTime,
-        revisionEmailsPaused: user.revisionEmailsPaused,
-        showLeaderboardUsername: user.showLeaderboardUsername,
-      },
+      user: formatUserResponse(user),
     });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
@@ -143,14 +162,7 @@ router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res) => {
     const user = await db.user.findUnique({
       where: { id: req.user?.id },
       select: {
-        id: true,
-        name: true,
-        email: true,
-        leetcodeUsername: true,
-        timezone: true,
-        reminderTime: true,
-        revisionEmailsPaused: true,
-        showLeaderboardUsername: true,
+        ...userProfileSelect,
         createdAt: true,
       },
     });
@@ -159,7 +171,7 @@ router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    return res.json({ user });
+    return res.json({ user: formatUserResponse(user) });
   } catch (error) {
     console.error('Get profile error:', error);
     return res.status(500).json({ message: 'Internal server error' });
@@ -169,24 +181,23 @@ router.get('/me', authenticateToken, async (req: AuthenticatedRequest, res) => {
 // UPDATE PROFILE
 router.patch('/profile', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const updateData = profileUpdateSchema.parse(req.body);
+    const parsed = profileUpdateSchema.parse(req.body);
+    const updateData: Record<string, any> = { ...parsed };
+
+    if (parsed.pacePreset && parsed.pacePreset !== 'custom') {
+      const preset = PACE_PRESETS[parsed.pacePreset as Exclude<PacePreset, 'custom'>];
+      updateData.weeklyNewTarget = parsed.weeklyNewTarget ?? preset.weeklyNewTarget;
+      updateData.weeklyReviewTarget = parsed.weeklyReviewTarget ?? preset.weeklyReviewTarget;
+      updateData.weeklyRestDays = parsed.weeklyRestDays ?? preset.weeklyRestDays;
+    }
 
     const user = await db.user.update({
       where: { id: req.user?.id },
       data: updateData,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        leetcodeUsername: true,
-        timezone: true,
-        reminderTime: true,
-        revisionEmailsPaused: true,
-        showLeaderboardUsername: true,
-      },
+      select: userProfileSelect,
     });
 
-    return res.json({ user });
+    return res.json({ user: formatUserResponse(user) });
   } catch (error: any) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ message: error.errors[0].message });

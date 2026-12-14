@@ -2,6 +2,8 @@ import { Router } from 'express';
 import db from '../db.js';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js';
 import { getDailyGoal } from '../utils/dailyGoal.js';
+import { calculateWeeklyStreak, getWeeklyGoalProgress, PacePreset } from '../utils/weeklyGoal.js';
+import { resolvePrimaryPattern } from '../utils/patterns.js';
 
 const router = Router();
 
@@ -11,15 +13,35 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-    // 1. Fetch user's solved problems
+    // 1. Fetch user's solved problems & goal preferences
     const [solvedProblems, user] = await Promise.all([
       db.solvedProblem.findMany({
         where: { userId },
         include: { problem: true, history: true },
       }),
-      db.user.findUnique({ where: { id: userId }, select: { timezone: true } }),
+      db.user.findUnique({
+        where: { id: userId },
+        select: {
+          timezone: true,
+          pacePreset: true,
+          weeklyNewTarget: true,
+          weeklyReviewTarget: true,
+          weeklyRestDays: true,
+        },
+      }),
     ]);
-    const dailyGoal = getDailyGoal(solvedProblems, user?.timezone ?? 'UTC', now);
+
+    const timeZone = user?.timezone ?? 'UTC';
+    const weeklyConfig = {
+      pacePreset: (user?.pacePreset as PacePreset) ?? 'balanced',
+      weeklyNewTarget: user?.weeklyNewTarget ?? 10,
+      weeklyReviewTarget: user?.weeklyReviewTarget ?? 10,
+      weeklyRestDays: user?.weeklyRestDays ?? 2,
+    };
+
+    const dailyGoal = getDailyGoal(solvedProblems, timeZone, now);
+    const weeklyGoal = getWeeklyGoalProgress(solvedProblems, timeZone, now, weeklyConfig);
+    const { currentStreak, maxStreak } = calculateWeeklyStreak(solvedProblems, timeZone, now, weeklyConfig);
 
     const totalSolved = solvedProblems.length;
 
@@ -64,86 +86,7 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       orderBy: { syncedAt: 'desc' },
     });
 
-    // 4. Calculate streaks
-    // Get all review dates (excluding skips)
-    const reviews = await db.reviewHistory.findMany({
-      where: {
-        solvedProblem: { userId },
-        result: { in: ['easy', 'effort', 'forgot'] },
-      },
-      select: { reviewedAt: true },
-      orderBy: { reviewedAt: 'desc' },
-    });
-
-    // Extract unique dates in YYYY-MM-DD
-    const reviewDates = Array.from(
-      new Set(
-        reviews.map((r) => {
-          const d = new Date(r.reviewedAt);
-          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-            d.getDate()
-          ).padStart(2, '0')}`;
-        })
-      )
-    ).sort((a, b) => new Date(b).getTime() - new Date(a).getTime()); // descending order
-
-    let currentStreak = 0;
-    let maxStreak = 0;
-
-    if (reviewDates.length > 0) {
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-        now.getDate()
-      ).padStart(2, '0')}`;
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(
-        2,
-        '0'
-      )}-${String(yesterday.getDate()).padStart(2, '0')}`;
-
-      // Check if user has reviewed today or yesterday to maintain the streak
-      if (reviewDates[0] === todayStr || reviewDates[0] === yesterdayStr) {
-        currentStreak = 1;
-        let tempStreak = 1;
-        let prevDate = new Date(reviewDates[0]);
-
-        for (let i = 1; i < reviewDates.length; i++) {
-          const currDate = new Date(reviewDates[i]);
-          const diffTime = Math.abs(prevDate.getTime() - currDate.getTime());
-          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-          if (diffDays === 1) {
-            tempStreak++;
-            currentStreak = tempStreak;
-          } else if (diffDays > 1) {
-            break;
-          }
-          prevDate = currDate;
-        }
-      }
-
-      // Calculate max streak
-      let tempMax = 1;
-      let prevDate = new Date(reviewDates[0]);
-      maxStreak = 1;
-
-      for (let i = 1; i < reviewDates.length; i++) {
-        const currDate = new Date(reviewDates[i]);
-        const diffTime = Math.abs(prevDate.getTime() - currDate.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-        if (diffDays === 1) {
-          tempMax++;
-        } else if (diffDays > 1) {
-          if (tempMax > maxStreak) maxStreak = tempMax;
-          tempMax = 1;
-        }
-        prevDate = currDate;
-      }
-      if (tempMax > maxStreak) maxStreak = tempMax;
-    }
-
-    // 5. Completion rate (successful reviews vs total reviews)
+    // 4. Completion rate (successful reviews vs total reviews)
     let totalReviewsLogged = 0;
     let forgottenReviews = 0;
 
@@ -227,6 +170,7 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
         id: item.id,
         title: item.problem.title,
         difficulty: item.problem.difficulty,
+        primaryPattern: resolvePrimaryPattern(item.problem.topics, item.problem.primaryPattern),
         solvedAt: item.solvedAt,
       }));
 
@@ -243,6 +187,7 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
         completionRate,
         ...dailyGoal,
       },
+      weeklyGoal,
       difficulty: {
         easy: easySolved,
         medium: mediumSolved,
