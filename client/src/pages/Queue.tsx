@@ -10,6 +10,8 @@ import {
     Trash2,
     AlertTriangle,
     Star,
+    Award,
+    Layers,
 } from "lucide-react";
 import api from "../services/api.js";
 import { DifficultyBadge, Feedback, Modal, PageHeader } from "../components/ui.js";
@@ -22,16 +24,17 @@ export const Queue: React.FC = () => {
     const [difficulty, setDifficulty] = useState("");
     const [status, setStatus] = useState("due"); // default filter to 'due' revisions
     const [sortBy, setSortBy] = useState("priority");
+    const [selectedPattern, setSelectedPattern] = useState<string>("");
+    const [groupByPatternEnabled, setGroupByPatternEnabled] = useState(true);
     const [removeTarget, setRemoveTarget] = useState<{ id: string; title: string } | null>(null);
 
-    // Fetch problems list
     const {
         data: queueData,
         isLoading,
         error,
         refetch,
     } = useQuery({
-        queryKey: ["problems", search, difficulty, status, sortBy],
+        queryKey: ["problems", search, difficulty, status, sortBy, selectedPattern],
         queryFn: async () => {
             const res = await api.get("/problems", {
                 params: {
@@ -39,13 +42,13 @@ export const Queue: React.FC = () => {
                     difficulty,
                     status,
                     sortBy,
+                    ...(selectedPattern ? { pattern: selectedPattern } : {}),
                 },
             });
             return res.data;
         },
     });
 
-    // Toggle status mutation (pause / resume)
     const statusMutation = useMutation({
         mutationFn: async ({
             id,
@@ -61,6 +64,7 @@ export const Queue: React.FC = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["problems"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard-queue"] });
         },
     });
 
@@ -77,10 +81,10 @@ export const Queue: React.FC = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["problems"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard-queue"] });
         },
     });
 
-    // Delete problem tracking mutation
     const deleteMutation = useMutation({
         mutationFn: async (id: string) => {
             const res = await api.delete(`/problems/${id}`);
@@ -88,19 +92,22 @@ export const Queue: React.FC = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["problems"] });
+            queryClient.invalidateQueries({ queryKey: ["dashboard-queue"] });
             queryClient.invalidateQueries({ queryKey: ["analytics"] });
         },
     });
 
     const problems = queueData?.problems || [];
+    const patternGroups: Array<{ pattern: string; items: any[] }> = queueData?.patternGroups || [];
+    const patternCounts: Array<{ pattern: string; count: number }> = queueData?.patternCounts || [];
+    const totalUnfilteredCount = patternCounts.reduce((acc, p) => acc + p.count, 0);
 
-    // Formatter for due countdown
     const getRemainingTime = (dateStr: string, dueStatus: string) => {
         const nextReview = new Date(dateStr);
         const now = new Date();
         const diffTime = nextReview.getTime() - now.getTime();
 
-        if (dueStatus === "completed") return "Completed";
+        if (dueStatus === "completed") return "Mastered";
         if (dueStatus === "paused") return "Paused";
 
         if (diffTime <= 0) {
@@ -121,9 +128,102 @@ export const Queue: React.FC = () => {
         }
     };
 
+    const renderProblemCard = (item: any) => {
+        const isOverdue = item.dueStatus === "overdue";
+        const isDueNow = item.dueStatus === "due";
+        const isCompleted = item.status === "completed";
+        const isPaused = item.status === "paused";
+        const isScheduled = item.dueStatus !== "completed" && item.dueStatus !== "paused";
+        const problemPath = `/problem/${item.id}`;
+        const scheduleAction = isPaused ? "Resume review schedule" : "Pause review schedule";
+        const ScheduleIcon = isPaused ? Play : Pause;
+        const starAction = item.isStarred ? "Remove star" : "Mark as starred";
+
+        return (
+            <li key={item.id} className="panel queue-card" data-starred={item.isStarred}>
+                <div className="queue-card-info">
+                    <div className="queue-card-title">
+                        <Link to={problemPath}>{item.problem.title}</Link>
+                        <DifficultyBadge difficulty={item.problem.difficulty} />
+                        {item.primaryPattern && (
+                            <span className="badge" data-tone="accent">{item.primaryPattern}</span>
+                        )}
+                        {isCompleted && (
+                            <span className="badge" data-tone="easy">
+                                <Award aria-hidden="true" /> Mastered
+                            </span>
+                        )}
+                        {isPaused && <span className="badge"><Pause aria-hidden="true" /> Paused</span>}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                        {item.problem.topics.split(",").map((topic: string) => topic.trim()).filter(Boolean).map((topic: string) => (
+                            <span key={topic} className="badge">{topic}</span>
+                        ))}
+                    </div>
+                    <div className="text-xs text-muted">
+                        Step {Math.min(4, (item.currentReviewStage ?? 0) + 1)} / 4 · Day {item.intervalDays ?? 3}
+                        <span aria-hidden="true"> · </span>
+                        <span>Solved <time dateTime={item.solvedAt}>{new Date(item.solvedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</time></span>
+                    </div>
+                </div>
+
+                <div className="queue-meta">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                        {isOverdue || isDueNow ? (
+                            <span className="badge" data-tone="medium">
+                                {isOverdue && <AlertTriangle aria-hidden="true" />}
+                                {isDueNow ? "Due today" : "Overdue"}
+                            </span>
+                        ) : null}
+                        <span>{getRemainingTime(item.nextReviewAt, item.dueStatus)}</span>
+                        {isScheduled && (
+                            <time dateTime={item.nextReviewAt}>{new Date(item.nextReviewAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</time>
+                        )}
+                    </div>
+                    <div className="queue-card-actions" role="group" aria-label={`Actions for ${item.problem.title}`}>
+                        <button
+                            type="button"
+                            className="icon-button"
+                            aria-label="Star problem"
+                            title={starAction}
+                            aria-pressed={item.isStarred}
+                            onClick={() => starMutation.mutate({ id: item.id, starred: !item.isStarred })}
+                        >
+                            <Star aria-hidden="true" className={item.isStarred ? "fill-current" : ""} />
+                        </button>
+                        <button
+                            type="button"
+                            className="icon-button"
+                            title={scheduleAction}
+                            aria-label={scheduleAction}
+                            onClick={() => statusMutation.mutate({ id: item.id, newStatus: isPaused ? "active" : "paused" })}
+                        >
+                            <ScheduleIcon aria-hidden="true" />
+                        </button>
+                        <button
+                            type="button"
+                            className="icon-button icon-button-danger"
+                            title="Remove tracking"
+                            aria-label="Remove tracking"
+                            onClick={() => {
+                                deleteMutation.reset();
+                                setRemoveTarget({ id: item.id, title: item.problem.title });
+                            }}
+                        >
+                            <Trash2 aria-hidden="true" />
+                        </button>
+                        <Link to={problemPath} className="button button-accent button-small">
+                            Revise <ChevronRight aria-hidden="true" />
+                        </Link>
+                    </div>
+                </div>
+            </li>
+        );
+    };
+
     return (
         <div className="page-stack">
-            <PageHeader title="Revision Queue" description="Review solved LeetCode problems at each spaced repetition milestone." />
+            <PageHeader title="Revision Queue" description="Batch related reviews by pattern and progress through the 3 → 10 → 28 → 60 day schedule." />
 
             <section className="panel queue-toolbar" aria-label="Queue filters">
                 <div className="queue-controls">
@@ -133,8 +233,8 @@ export const Queue: React.FC = () => {
                             type="search"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Search problems or topics"
-                            aria-label="Search problems or topics"
+                            placeholder="Search problems or patterns"
+                            aria-label="Search problems or patterns"
                             className="field field-with-icon"
                         />
                     </div>
@@ -142,40 +242,84 @@ export const Queue: React.FC = () => {
                         {[
                             { id: "due", label: "Due" },
                             { id: "upcoming", label: "Upcoming" },
-                            { id: "completed", label: "Completed" },
+                            { id: "completed", label: "Mastered" },
                             { id: "paused", label: "Paused" },
                             { id: "starred", label: "Starred" },
                             { id: "", label: "All" },
                         ].map(({ id, label }) => (
-                            <button type="button" key={id} onClick={() => setStatus(id)} aria-pressed={status === id} className="segment">
+                            <button
+                                type="button"
+                                key={id}
+                                onClick={() => {
+                                    setStatus(id);
+                                    setSelectedPattern("");
+                                }}
+                                aria-pressed={status === id}
+                                className="segment"
+                            >
                                 {label}
                             </button>
                         ))}
                     </div>
                 </div>
 
-                <div className="queue-selects text-xs text-muted">
-                    <label>
-                        Difficulty
-                        <select className="field" value={difficulty} onChange={(event) => setDifficulty(event.target.value)}>
-                            <option value="">All difficulties</option>
-                            <option value="Easy">Easy</option>
-                            <option value="Medium">Medium</option>
-                            <option value="Hard">Hard</option>
-                        </select>
-                    </label>
-                    <label>
-                        Sort by
-                        <select className="field" value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-                            <option value="priority">Priority (scheduled first)</option>
-                            <option value="due_asc">Due date (oldest first)</option>
-                            <option value="due_desc">Due date (newest first)</option>
-                            <option value="date_desc">Solved date (newest first)</option>
-                            <option value="date_asc">Solved date (oldest first)</option>
-                            <option value="diff_desc">Difficulty (hard first)</option>
-                            <option value="diff_asc">Difficulty (easy first)</option>
-                        </select>
-                    </label>
+                {patternCounts.length > 0 && (
+                    <div className="pattern-chip-bar border-t border-line pt-2.5" role="group" aria-label="Filter by pattern">
+                        <button
+                            type="button"
+                            className="pattern-chip"
+                            aria-pressed={selectedPattern === ""}
+                            onClick={() => setSelectedPattern("")}
+                        >
+                            All ({totalUnfilteredCount})
+                        </button>
+                        {patternCounts.map(({ pattern, count }) => (
+                            <button
+                                key={pattern}
+                                type="button"
+                                className="pattern-chip"
+                                aria-pressed={selectedPattern === pattern}
+                                onClick={() => setSelectedPattern(selectedPattern === pattern ? "" : pattern)}
+                            >
+                                {pattern} ({count})
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                <div className="queue-selects text-xs text-muted items-center justify-between">
+                    <div className="flex flex-wrap gap-2">
+                        <label>
+                            Difficulty
+                            <select className="field" value={difficulty} onChange={(event) => setDifficulty(event.target.value)}>
+                                <option value="">All difficulties</option>
+                                <option value="Easy">Easy</option>
+                                <option value="Medium">Medium</option>
+                                <option value="Hard">Hard</option>
+                            </select>
+                        </label>
+                        <label>
+                            Sort by
+                            <select className="field" value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+                                <option value="priority">Priority (scheduled first)</option>
+                                <option value="due_asc">Due date (oldest first)</option>
+                                <option value="due_desc">Due date (newest first)</option>
+                                <option value="date_desc">Solved date (newest first)</option>
+                                <option value="date_asc">Solved date (oldest first)</option>
+                                <option value="diff_desc">Difficulty (hard first)</option>
+                                <option value="diff_asc">Difficulty (easy first)</option>
+                            </select>
+                        </label>
+                    </div>
+                    <button
+                        type="button"
+                        className="button button-ghost button-small"
+                        aria-pressed={groupByPatternEnabled}
+                        onClick={() => setGroupByPatternEnabled((prev) => !prev)}
+                    >
+                        <Layers aria-hidden="true" />
+                        {groupByPatternEnabled ? "Grouped by pattern" : "Flat list"}
+                    </button>
                 </div>
             </section>
 
@@ -194,96 +338,32 @@ export const Queue: React.FC = () => {
                     <h2 className="panel-heading text-ink">Queue is empty</h2>
                     <p>{status === "due" ? "No revisions are due right now." : "No tracked problems match your filters."}</p>
                     {status === "due" && (
-                        <button type="button" onClick={() => setStatus("")} className="button button-secondary button-small">
+                        <button type="button" onClick={() => { setStatus(""); setSelectedPattern(""); }} className="button button-secondary button-small">
                             View All Problems
                         </button>
                     )}
                 </div>
+            ) : groupByPatternEnabled && patternGroups.length > 0 ? (
+                <div className="grid gap-4" aria-label="Tracked problems grouped by pattern">
+                    {patternGroups.map((group) => (
+                        <section key={group.pattern} className="grid gap-2">
+                            <header className="flex items-center justify-between px-1">
+                                <div className="flex items-center gap-2">
+                                    <span className="badge" data-tone="accent">{group.pattern}</span>
+                                    <span className="text-xs font-semibold text-muted tabular-nums">
+                                        {group.items.length} {group.items.length === 1 ? "problem" : "problems"}
+                                    </span>
+                                </div>
+                            </header>
+                            <ul className="grid gap-2.5">
+                                {group.items.map(renderProblemCard)}
+                            </ul>
+                        </section>
+                    ))}
+                </div>
             ) : (
                 <ul className="grid gap-2.5" aria-label="Tracked problems">
-                    {problems.map((item: any) => {
-                        const isOverdue = item.dueStatus === "overdue";
-                        const isDueNow = item.dueStatus === "due";
-                        const isPaused = item.status === "paused";
-                        const isScheduled = item.dueStatus !== "completed" && item.dueStatus !== "paused";
-                        const problemPath = `/problem/${item.id}`;
-                        const scheduleAction = isPaused ? "Resume review schedule" : "Pause review schedule";
-                        const ScheduleIcon = isPaused ? Play : Pause;
-                        const starAction = item.isStarred ? "Remove star" : "Mark as starred";
-
-                        return (
-                            <li key={item.id} className="panel queue-card" data-starred={item.isStarred}>
-                                <div className="queue-card-info">
-                                    <div className="queue-card-title">
-                                        <Link to={problemPath}>{item.problem.title}</Link>
-                                        <DifficultyBadge difficulty={item.problem.difficulty} />
-                                        {isPaused && <span className="badge"><Pause aria-hidden="true" /> Paused</span>}
-                                    </div>
-                                    <div className="flex flex-wrap gap-1">
-                                        {item.problem.topics.split(",").map((topic: string) => topic.trim()).filter(Boolean).map((topic: string) => (
-                                            <span key={topic} className="badge">{topic}</span>
-                                        ))}
-                                    </div>
-                                    <div className="text-xs text-muted">
-                                        Stage {item.currentReviewStage + 1} / 6
-                                        <span aria-hidden="true"> · </span>
-                                        <span>Solved <time dateTime={item.solvedAt}>{new Date(item.solvedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</time></span>
-                                    </div>
-                                </div>
-
-                                <div className="queue-meta">
-                                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                                        {isOverdue || isDueNow ? (
-                                            <span className="badge" data-tone="medium">
-                                                {isOverdue && <AlertTriangle aria-hidden="true" />}
-                                                {isDueNow ? "Due today" : "Overdue"}
-                                            </span>
-                                        ) : null}
-                                        <span>{getRemainingTime(item.nextReviewAt, item.dueStatus)}</span>
-                                        {isScheduled && (
-                                            <time dateTime={item.nextReviewAt}>{new Date(item.nextReviewAt).toLocaleDateString(undefined, { dateStyle: "medium" })}</time>
-                                        )}
-                                    </div>
-                                    <div className="queue-card-actions" role="group" aria-label={`Actions for ${item.problem.title}`}>
-                                        <button
-                                            type="button"
-                                            className="icon-button"
-                                            aria-label="Star problem"
-                                            title={starAction}
-                                            aria-pressed={item.isStarred}
-                                            onClick={() => starMutation.mutate({ id: item.id, starred: !item.isStarred })}
-                                        >
-                                            <Star aria-hidden="true" className={item.isStarred ? "fill-current" : ""} />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="icon-button"
-                                            title={scheduleAction}
-                                            aria-label={scheduleAction}
-                                            onClick={() => statusMutation.mutate({ id: item.id, newStatus: isPaused ? "active" : "paused" })}
-                                        >
-                                            <ScheduleIcon aria-hidden="true" />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="icon-button icon-button-danger"
-                                            title="Remove tracking"
-                                            aria-label="Remove tracking"
-                                            onClick={() => {
-                                                deleteMutation.reset();
-                                                setRemoveTarget({ id: item.id, title: item.problem.title });
-                                            }}
-                                        >
-                                            <Trash2 aria-hidden="true" />
-                                        </button>
-                                        <Link to={problemPath} className="button button-accent button-small">
-                                            Revise <ChevronRight aria-hidden="true" />
-                                        </Link>
-                                    </div>
-                                </div>
-                            </li>
-                        );
-                    })}
+                    {problems.map(renderProblemCard)}
                 </ul>
             )}
 

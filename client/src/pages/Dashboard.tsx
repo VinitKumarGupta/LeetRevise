@@ -1,16 +1,71 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Activity, Bell, BellOff, ChevronRight, Flame, History, Layers3, Pause, Play, RefreshCw } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  Bell,
+  BellOff,
+  CalendarCheck,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Flame,
+  History,
+  Layers,
+  Layers3,
+  Pause,
+  Play,
+  RefreshCw,
+  SkipForward,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, CartesianGrid } from 'recharts';
 import api from '../services/api.js';
 import { Leaderboard } from '../components/Leaderboard.js';
 import { DifficultyBadge, Feedback, PageHeader } from '../components/ui.js';
 import { useAuth } from '../context/AuthContext.js';
-import { useAnalytics } from '../services/useAnalytics.js';
+import { useAnalytics, type WeeklyGoalSummary } from '../services/useAnalytics.js';
 
 const difficulties = ['easy', 'medium', 'hard'] as const;
 const reviewDate = (date: string) => new Date(date).toLocaleDateString(undefined, { dateStyle: 'medium' });
+
+const presetLabelMap: Record<string, string> = {
+  steady: 'Steady',
+  balanced: 'Balanced',
+  push: 'Push',
+  custom: 'Custom',
+};
+
+interface DueQueueItem {
+  id: string;
+  currentReviewStage: number;
+  intervalDays: number;
+  nextReviewAt: string;
+  dueStatus: 'due' | 'overdue';
+  isStarred: boolean;
+  primaryPattern: string;
+  problem: {
+    title: string;
+    difficulty: string;
+    topics: string;
+  };
+}
+
+interface PatternGroup<T> {
+  pattern: string;
+  items: T[];
+}
+
+interface DashboardQueueResponse {
+  visibleItems: DueQueueItem[];
+  visibleGroups: PatternGroup<DueQueueItem>[];
+  catchUpItems: DueQueueItem[];
+  catchUpGroups: PatternGroup<DueQueueItem>[];
+  totalDueCount: number;
+  filteredDueCount: number;
+  patternCounts: { pattern: string; count: number }[];
+}
 
 function RevisionEmailControl() {
   const { user, updateProfile } = useAuth();
@@ -48,6 +103,337 @@ function RevisionEmailControl() {
   );
 }
 
+function WeeklyBudgetCard({ weeklyGoal }: { weeklyGoal?: WeeklyGoalSummary }) {
+  if (!weeklyGoal) return null;
+
+  const newPct = weeklyGoal.weeklyNewTarget > 0
+    ? Math.min(100, Math.round((weeklyGoal.weeklyNewCount / weeklyGoal.weeklyNewTarget) * 100))
+    : 0;
+  const reviewPct = weeklyGoal.weeklyReviewTarget > 0
+    ? Math.min(100, Math.round((weeklyGoal.weeklyReviewCount / weeklyGoal.weeklyReviewTarget) * 100))
+    : 0;
+  const presetLabel = presetLabelMap[weeklyGoal.pacePreset] || 'Balanced';
+
+  return (
+    <section className="panel p-4" aria-labelledby="weekly-budget-heading">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3">
+          <span className="section-icon"><CalendarCheck aria-hidden="true" /></span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="weekly-budget-heading" className="panel-heading">Weekly Goal Budget</h2>
+              <span className="badge" data-tone="accent">{presetLabel} pace</span>
+            </div>
+            <p className="text-xs text-muted">
+              {weeklyGoal.restDaysRemaining} {weeklyGoal.restDaysRemaining === 1 ? 'rest day' : 'rest days'} remaining this week · {weeklyGoal.restDaysUsed} of {weeklyGoal.weeklyRestDays} used
+            </p>
+          </div>
+        </div>
+        <Link to="/settings#weekly-pace" className="button button-ghost button-small">
+          <SlidersHorizontal aria-hidden="true" />
+          Adjust pace
+        </Link>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="rounded-control border border-line bg-inset p-3 grid gap-2">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold">
+            <span>New problems this week</span>
+            <span className="tabular-nums text-ink">{weeklyGoal.weeklyNewCount} / {weeklyGoal.weeklyNewTarget} new</span>
+          </div>
+          <div className="progress-track" role="progressbar" aria-label="New problems this week" aria-valuemin={0} aria-valuemax={weeklyGoal.weeklyNewTarget} aria-valuenow={Math.min(weeklyGoal.weeklyNewCount, weeklyGoal.weeklyNewTarget)}>
+            <div className="progress-fill" style={{ width: `${newPct}%` }} />
+          </div>
+        </div>
+
+        <div className="rounded-control border border-line bg-inset p-3 grid gap-2">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold">
+            <span>Reviews completed this week</span>
+            <span className="tabular-nums text-ink">{weeklyGoal.weeklyReviewCount} / {weeklyGoal.weeklyReviewTarget} reviews</span>
+          </div>
+          <div className="progress-track" role="progressbar" aria-label="Reviews completed this week" aria-valuemin={0} aria-valuemax={weeklyGoal.weeklyReviewTarget} aria-valuenow={Math.min(weeklyGoal.weeklyReviewCount, weeklyGoal.weeklyReviewTarget)}>
+            <div className="progress-fill" style={{ width: `${reviewPct}%`, '--progress-color': 'var(--color-chart-easy)' } as React.CSSProperties} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DueQueueRow({
+  item,
+  busyId,
+  onSkip,
+  onPause,
+}: {
+  item: DueQueueItem;
+  busyId: string | null;
+  onSkip: (id: string) => void;
+  onPause: (id: string) => void;
+}) {
+  const isBusy = busyId === item.id;
+  const isOverdue = item.dueStatus === 'overdue';
+
+  return (
+    <li className="due-item-row">
+      <div className="min-w-0 flex-1 grid gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={`/problem/${item.id}`} className="text-sm font-extrabold text-ink hover:text-accent-bright truncate">
+            {item.problem.title}
+          </Link>
+          <DifficultyBadge difficulty={item.problem.difficulty} />
+          <span className="badge" data-tone={isOverdue ? 'medium' : 'accent'}>
+            {isOverdue && <AlertTriangle aria-hidden="true" />}
+            {isOverdue ? 'Overdue' : 'Due today'}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <span>Step {item.currentReviewStage + 1} / 4 · Day {item.intervalDays}</span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1">
+            <Clock className="size-3" aria-hidden="true" />
+            {reviewDate(item.nextReviewAt)}
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          className="button button-ghost button-small"
+          disabled={isBusy}
+          onClick={() => onSkip(item.id)}
+          title="Skip for 1 day"
+        >
+          <SkipForward aria-hidden="true" />
+          Skip
+        </button>
+        <button
+          type="button"
+          className="button button-ghost button-small"
+          disabled={isBusy}
+          onClick={() => onPause(item.id)}
+          title="Pause problem tracking"
+        >
+          <Pause aria-hidden="true" />
+          Pause
+        </button>
+        <Link to={`/problem/${item.id}`} className="button button-accent button-small">
+          Review
+          <ChevronRight aria-hidden="true" />
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+function PatternGroupList({
+  groups,
+  busyId,
+  onSkip,
+  onPause,
+}: {
+  groups: PatternGroup<DueQueueItem>[];
+  busyId: string | null;
+  onSkip: (id: string) => void;
+  onPause: (id: string) => void;
+}) {
+  return (
+    <div className="grid gap-3">
+      {groups.map((group) => (
+        <div key={group.pattern} className="pattern-group">
+          <div className="pattern-group-header">
+            <span className="badge" data-tone="accent">{group.pattern}</span>
+            <span className="text-xs text-muted tabular-nums">
+              {group.items.length} {group.items.length === 1 ? 'review' : 'reviews'}
+            </span>
+          </div>
+          <ul className="divide-y divide-line">
+            {group.items.map((item) => (
+              <DueQueueRow
+                key={item.id}
+                item={item}
+                busyId={busyId}
+                onSkip={onSkip}
+                onPause={onPause}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DueQueueSection() {
+  const queryClient = useQueryClient();
+  const [selectedPattern, setSelectedPattern] = useState<string | null>(null);
+  const [catchUpOpen, setCatchUpOpen] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+
+  const { data: queue, isLoading } = useQuery({
+    queryKey: ['dashboard-queue', selectedPattern],
+    queryFn: async () => {
+      const res = await api.get<DashboardQueueResponse>('/problems/dashboard-queue', {
+        params: {
+          limit: 3,
+          ...(selectedPattern ? { pattern: selectedPattern } : {}),
+        },
+      });
+      return res.data;
+    },
+  });
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['dashboard-queue'] });
+    queryClient.invalidateQueries({ queryKey: ['problems'] });
+    queryClient.invalidateQueries({ queryKey: ['analytics'] });
+  };
+
+  const skipMutation = useMutation({
+    mutationFn: async (id: string) => {
+      setBusyId(id);
+      setActionFeedback(null);
+      await api.post(`/problems/${id}/review`, { result: 'skipped' });
+    },
+    onSuccess: () => {
+      setActionFeedback('Postponed to tomorrow.');
+      invalidateAll();
+    },
+    onSettled: () => setBusyId(null),
+  });
+
+  const pauseMutation = useMutation({
+    mutationFn: async (id: string) => {
+      setBusyId(id);
+      setActionFeedback(null);
+      await api.patch(`/problems/${id}/status`, { status: 'paused' });
+    },
+    onSuccess: () => {
+      setActionFeedback('Problem paused out of due queue.');
+      invalidateAll();
+    },
+    onSettled: () => setBusyId(null),
+  });
+
+  const totalDue = queue?.totalDueCount ?? 0;
+  const visibleGroups = queue?.visibleGroups ?? [];
+  const catchUpGroups = queue?.catchUpGroups ?? [];
+  const catchUpCount = queue?.catchUpItems.length ?? 0;
+  const patternCounts = queue?.patternCounts ?? [];
+
+  return (
+    <section className="panel" aria-labelledby="due-queue-heading">
+      <header className="panel-header flex-wrap">
+        <span className="section-icon"><Layers aria-hidden="true" /></span>
+        <div>
+          <h2 id="due-queue-heading" className="panel-heading">Today’s Focus Queue</h2>
+          <p className="text-xs text-muted">
+            Capped at up to 3 pattern-paired reviews so you stay focused without queue overload.
+          </p>
+        </div>
+        <Link to="/queue" className="panel-action button button-ghost button-small">
+          Full Queue
+          <ChevronRight aria-hidden="true" />
+        </Link>
+      </header>
+
+      <div className="p-4 grid gap-4">
+        {patternCounts.length > 0 && (
+          <div className="pattern-chip-bar" role="group" aria-label="Filter due queue by pattern">
+            <button
+              type="button"
+              className="pattern-chip"
+              aria-pressed={selectedPattern === null}
+              onClick={() => setSelectedPattern(null)}
+            >
+              All ({totalDue})
+            </button>
+            {patternCounts.map(({ pattern, count }) => (
+              <button
+                key={pattern}
+                type="button"
+                className="pattern-chip"
+                aria-pressed={selectedPattern === pattern}
+                onClick={() => setSelectedPattern(selectedPattern === pattern ? null : pattern)}
+              >
+                {pattern} ({count})
+              </button>
+            ))}
+          </div>
+        )}
+
+        {isLoading ? (
+          <div className="grid gap-2.5" aria-busy="true">
+            <div className="skeleton h-20" />
+            <div className="skeleton h-20" />
+          </div>
+        ) : visibleGroups.length === 0 ? (
+          <div className="empty-state">
+            <CalendarCheck aria-hidden="true" />
+            <p className="font-semibold text-ink">
+              {selectedPattern ? `No ${selectedPattern} reviews due right now.` : 'All caught up on due reviews!'}
+            </p>
+            <p>
+              {selectedPattern ? (
+                <button type="button" className="button button-secondary button-small" onClick={() => setSelectedPattern(null)}>
+                  Show all patterns
+                </button>
+              ) : (
+                'Solved problems appear here when their 3 → 10 → 28 → 60 day milestone arrives.'
+              )}
+            </p>
+          </div>
+        ) : (
+          <PatternGroupList
+            groups={visibleGroups}
+            busyId={busyId}
+            onSkip={(id) => skipMutation.mutate(id)}
+            onPause={(id) => pauseMutation.mutate(id)}
+          />
+        )}
+
+        {catchUpCount > 0 && (
+          <div className="catchup-drawer">
+            <button
+              type="button"
+              className="catchup-toggle"
+              aria-expanded={catchUpOpen}
+              aria-controls="catchup-drawer-panel"
+              onClick={() => setCatchUpOpen((open) => !open)}
+            >
+              <span className="flex items-center gap-2 font-extrabold text-sm text-ink">
+                {catchUpOpen ? <ChevronDown className="size-4" aria-hidden="true" /> : <ChevronRight className="size-4" aria-hidden="true" />}
+                Catch-up
+                <span className="badge" data-tone="medium">{catchUpCount}</span>
+              </span>
+              <span className="text-xs text-muted">
+                {catchUpOpen ? 'Collapse extra due items' : `Expand ${catchUpCount} remaining due ${catchUpCount === 1 ? 'review' : 'reviews'}`}
+              </span>
+            </button>
+            {catchUpOpen && (
+              <div id="catchup-drawer-panel" className="catchup-body">
+                <PatternGroupList
+                  groups={catchUpGroups}
+                  busyId={busyId}
+                  onSkip={(id) => skipMutation.mutate(id)}
+                  onPause={(id) => pauseMutation.mutate(id)}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {actionFeedback && (
+          <Feedback tone="success" onDismiss={() => setActionFeedback(null)}>
+            {actionFeedback}
+          </Feedback>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function Dashboard() {
   const queryClient = useQueryClient();
   const [syncFeedback, setSyncFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
@@ -62,6 +448,7 @@ export function Dashboard() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-queue'] });
       queryClient.invalidateQueries({ queryKey: ['problems'] });
       queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
       setSyncFeedback({
@@ -75,14 +462,15 @@ export function Dashboard() {
   });
 
   const title = 'Dashboard';
-  const description = 'See what’s due and keep your practice going.';
+  const description = 'Focus on today’s pattern-batched reviews and stay steady with your weekly budget.';
 
   if (isLoading) {
     return (
       <div className="page-stack" aria-busy="true">
         <PageHeader title={title} description={description} />
         <RevisionEmailControl />
-        <div className="skeleton h-13" />
+        <div className="skeleton h-28" />
+        <div className="skeleton h-52" />
         <div className="dashboard-grid">
           <div className="skeleton h-88" />
           <div className="skeleton h-88" />
@@ -101,7 +489,7 @@ export function Dashboard() {
     );
   }
 
-  const { summary, difficulty, lastSync, solvedPerWeek, latestProblems } = analytics;
+  const { summary, difficulty, lastSync, solvedPerWeek, latestProblems, weeklyGoal } = analytics;
   const total = difficulty.easy + difficulty.medium + difficulty.hard;
 
   return (
@@ -112,7 +500,7 @@ export function Dashboard() {
           description={description}
           actions={
             <div className="dashboard-actions">
-              <div className="streak">
+              <div className="streak" title="Built-in rest days each week keep your streak intact while you stay on pace">
                 <Flame aria-hidden="true" />
                 <div>
                   <span className="streak-value tabular-nums">{summary.streak} {summary.streak === 1 ? 'day' : 'days'} streak</span>
@@ -139,6 +527,10 @@ export function Dashboard() {
         <img className="dashboard-art" src="/study-buddy.jpg" width="960" height="720" alt="" />
       </div>
 
+      <WeeklyBudgetCard weeklyGoal={weeklyGoal} />
+
+      <DueQueueSection />
+
       <RevisionEmailControl />
 
       <div className="dashboard-grid">
@@ -162,7 +554,15 @@ export function Dashboard() {
                   <Link to={`/problem/${problem.id}`} className="activity-row">
                     <div className="grid min-w-0 gap-0.5">
                       <span className="truncate text-sm font-semibold" title={problem.title}>{problem.title}</span>
-                      <time className="text-xs text-muted" dateTime={problem.solvedAt}>{reviewDate(problem.solvedAt)}</time>
+                      <div className="flex items-center gap-2 text-xs text-muted">
+                        <time dateTime={problem.solvedAt}>{reviewDate(problem.solvedAt)}</time>
+                        {problem.primaryPattern && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{problem.primaryPattern}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <DifficultyBadge difficulty={problem.difficulty} />

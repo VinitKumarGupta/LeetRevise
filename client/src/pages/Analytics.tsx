@@ -41,9 +41,9 @@ export function Analytics() {
   ].filter(({ value }) => value > 0);
 
   const metrics = [
-    { label: 'Revision streak', value: summary.streak, unit: 'days', context: `Best ${summary.maxStreak} days`, Icon: Flame, color: 'var(--color-medium)' },
+    { label: 'Weekly pace streak', value: summary.streak, unit: 'active days', context: `Best ${summary.maxStreak}d (with rest days)`, Icon: Flame, color: 'var(--color-medium)' },
     { label: 'Overall retention', value: `${summary.completionRate}%`, unit: '', context: 'Recall success', Icon: CheckCircle2, color: 'var(--color-easy)' },
-    { label: 'Mastered count', value: summary.completedCount, unit: 'solved', context: 'All 6 stages done', Icon: Trophy, color: 'var(--color-accent-bright)' },
+    { label: 'Mastered count', value: summary.completedCount, unit: 'solved', context: 'All 4 intervals mastered', Icon: Trophy, color: 'var(--color-accent-bright)' },
   ];
 
   return (
@@ -144,7 +144,7 @@ export function Analytics() {
                     <h3 className="min-w-0 text-sm font-semibold break-words">{topic.topic}</h3>
                     <span className="badge" data-tone="medium">{topic.forgotRate}% missed</span>
                   </div>
-                  <p className="mt-2 text-xs text-muted">Reset to stage 1 on {topic.forgotCount} of {topic.totalCount} reviews.</p>
+                  <p className="mt-2 text-xs text-muted">Stepped down on {topic.forgotCount} of {topic.totalCount} reviews.</p>
                 </li>
               ))}
             </ul>
