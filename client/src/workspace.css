@@ -296,7 +296,6 @@
 }
 @media (min-width: 1040px) {
   .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dashboard-charts { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
   .settings-section {
     display: grid;
     grid-template-columns: minmax(0, 225px) minmax(0, 1fr);

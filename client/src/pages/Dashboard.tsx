@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
-    Activity,
     AlertTriangle,
     Bell,
     BellOff,
@@ -13,42 +12,19 @@ import {
     Flame,
     History,
     Layers,
-    Layers3,
     Pause,
     Play,
     RefreshCw,
     SkipForward,
-    SlidersHorizontal,
 } from "lucide-react";
-import {
-    ResponsiveContainer,
-    BarChart,
-    Bar,
-    XAxis,
-    YAxis,
-    Tooltip,
-    Cell,
-    CartesianGrid,
-} from "recharts";
 import api from "../services/api.js";
 import { Leaderboard } from "../components/Leaderboard.js";
 import { DifficultyBadge, Feedback, PageHeader } from "../components/ui.js";
 import { useAuth } from "../context/AuthContext.js";
-import {
-    useAnalytics,
-    type WeeklyGoalSummary,
-} from "../services/useAnalytics.js";
+import { useAnalytics } from "../services/useAnalytics.js";
 
-const difficulties = ["easy", "medium", "hard"] as const;
 const reviewDate = (date: string) =>
     new Date(date).toLocaleDateString(undefined, { dateStyle: "medium" });
-
-const presetLabelMap: Record<string, string> = {
-    steady: "Steady",
-    balanced: "Balanced",
-    push: "Push",
-    custom: "Custom",
-};
 
 interface DueQueueItem {
     id: string;
@@ -132,133 +108,6 @@ function RevisionEmailControl() {
             {preferences.isError && (
                 <Feedback tone="error">{preferences.error.message}</Feedback>
             )}
-        </section>
-    );
-}
-
-function WeeklyBudgetCard({ weeklyGoal }: { weeklyGoal?: WeeklyGoalSummary }) {
-    if (!weeklyGoal) return null;
-
-    const newPct =
-        weeklyGoal.weeklyNewTarget > 0
-            ? Math.min(
-                  100,
-                  Math.round(
-                      (weeklyGoal.weeklyNewCount / weeklyGoal.weeklyNewTarget) *
-                          100,
-                  ),
-              )
-            : 0;
-    const reviewPct =
-        weeklyGoal.weeklyReviewTarget > 0
-            ? Math.min(
-                  100,
-                  Math.round(
-                      (weeklyGoal.weeklyReviewCount /
-                          weeklyGoal.weeklyReviewTarget) *
-                          100,
-                  ),
-              )
-            : 0;
-    const presetLabel = presetLabelMap[weeklyGoal.pacePreset] || "Balanced";
-
-    return (
-        <section className="panel p-4" aria-labelledby="weekly-budget-heading">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <div className="flex items-center gap-3">
-                    <span className="section-icon">
-                        <CalendarCheck aria-hidden="true" />
-                    </span>
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h2
-                                id="weekly-budget-heading"
-                                className="panel-heading"
-                            >
-                                Weekly Goal Budget
-                            </h2>
-                            <span className="badge" data-tone="accent">
-                                {presetLabel} pace
-                            </span>
-                        </div>
-                        <p className="text-xs text-muted">
-                            {weeklyGoal.restDaysRemaining}{" "}
-                            {weeklyGoal.restDaysRemaining === 1
-                                ? "rest day"
-                                : "rest days"}{" "}
-                            remaining this week · {weeklyGoal.restDaysUsed} of{" "}
-                            {weeklyGoal.weeklyRestDays} used
-                        </p>
-                    </div>
-                </div>
-                <Link
-                    to="/settings#weekly-pace"
-                    className="button button-ghost button-small"
-                >
-                    <SlidersHorizontal aria-hidden="true" />
-                    Adjust pace
-                </Link>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-control border border-line bg-inset p-3 grid gap-2">
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                        <span>New problems this week</span>
-                        <span className="tabular-nums text-ink">
-                            {weeklyGoal.weeklyNewCount} /{" "}
-                            {weeklyGoal.weeklyNewTarget} new
-                        </span>
-                    </div>
-                    <div
-                        className="progress-track"
-                        role="progressbar"
-                        aria-label="New problems this week"
-                        aria-valuemin={0}
-                        aria-valuemax={weeklyGoal.weeklyNewTarget}
-                        aria-valuenow={Math.min(
-                            weeklyGoal.weeklyNewCount,
-                            weeklyGoal.weeklyNewTarget,
-                        )}
-                    >
-                        <div
-                            className="progress-fill"
-                            style={{ width: `${newPct}%` }}
-                        />
-                    </div>
-                </div>
-
-                <div className="rounded-control border border-line bg-inset p-3 grid gap-2">
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                        <span>Reviews completed this week</span>
-                        <span className="tabular-nums text-ink">
-                            {weeklyGoal.weeklyReviewCount} /{" "}
-                            {weeklyGoal.weeklyReviewTarget} reviews
-                        </span>
-                    </div>
-                    <div
-                        className="progress-track"
-                        role="progressbar"
-                        aria-label="Reviews completed this week"
-                        aria-valuemin={0}
-                        aria-valuemax={weeklyGoal.weeklyReviewTarget}
-                        aria-valuenow={Math.min(
-                            weeklyGoal.weeklyReviewCount,
-                            weeklyGoal.weeklyReviewTarget,
-                        )}
-                    >
-                        <div
-                            className="progress-fill"
-                            style={
-                                {
-                                    width: `${reviewPct}%`,
-                                    "--progress-color":
-                                        "var(--color-chart-easy)",
-                                } as React.CSSProperties
-                            }
-                        />
-                    </div>
-                </div>
-            </div>
         </section>
     );
 }
@@ -658,9 +507,8 @@ export function Dashboard() {
         return (
             <div className="page-stack" aria-busy="true">
                 <PageHeader title={title} description={description} />
-                <RevisionEmailControl />
-                <div className="skeleton h-28" />
                 <div className="skeleton h-52" />
+                <RevisionEmailControl />
                 <div className="dashboard-grid">
                     <div className="skeleton h-88" />
                     <div className="skeleton h-88" />
@@ -682,15 +530,7 @@ export function Dashboard() {
         );
     }
 
-    const {
-        summary,
-        difficulty,
-        lastSync,
-        solvedPerWeek,
-        latestProblems,
-        weeklyGoal,
-    } = analytics;
-    const total = difficulty.easy + difficulty.medium + difficulty.hard;
+    const { summary, lastSync, latestProblems } = analytics;
 
     return (
         <div className="page-stack">
@@ -762,8 +602,6 @@ export function Dashboard() {
                     alt=""
                 />
             </div>
-
-            <WeeklyBudgetCard weeklyGoal={weeklyGoal} />
 
             <DueQueueSection />
 
@@ -837,179 +675,6 @@ export function Dashboard() {
                             ))}
                         </ul>
                     )}
-                </section>
-            </div>
-
-            <div className="dashboard-grid dashboard-charts">
-                <section
-                    className="panel"
-                    aria-labelledby="consistency-heading"
-                >
-                    <header className="panel-header">
-                        <span className="section-icon">
-                            <Activity aria-hidden="true" />
-                        </span>
-                        <h2 id="consistency-heading" className="panel-heading">
-                            Solve Consistency
-                        </h2>
-                        <span className="panel-action text-xs text-muted">
-                            Last 6 weeks
-                        </span>
-                    </header>
-                    <div className="chart-body h-64">
-                        {total === 0 ? (
-                            <div className="empty-state">
-                                <Activity aria-hidden="true" />
-                                <p>No submissions tracked yet.</p>
-                            </div>
-                        ) : (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart
-                                    data={solvedPerWeek}
-                                    margin={{
-                                        top: 4,
-                                        right: 6,
-                                        left: 0,
-                                        bottom: 0,
-                                    }}
-                                >
-                                    <CartesianGrid
-                                        vertical={false}
-                                        stroke="var(--color-line)"
-                                        strokeDasharray="3 4"
-                                    />
-                                    <XAxis
-                                        dataKey="weekStart"
-                                        stroke="var(--color-muted)"
-                                        fontSize={11}
-                                        tickLine={false}
-                                        axisLine={false}
-                                    />
-                                    <YAxis
-                                        width={28}
-                                        stroke="var(--color-muted)"
-                                        fontSize={11}
-                                        tickLine={false}
-                                        axisLine={false}
-                                        allowDecimals={false}
-                                    />
-                                    <Tooltip
-                                        content={({ active, payload }) =>
-                                            active && payload?.length ? (
-                                                <div className="chart-tooltip">
-                                                    <p className="text-muted">
-                                                        {
-                                                            payload[0].payload
-                                                                .weekRange
-                                                        }
-                                                    </p>
-                                                    <p className="font-semibold">
-                                                        {payload[0].value}{" "}
-                                                        solved
-                                                    </p>
-                                                </div>
-                                            ) : null
-                                        }
-                                        cursor={{ fill: "var(--accent-soft)" }}
-                                    />
-                                    <Bar
-                                        name="Problems solved"
-                                        dataKey="count"
-                                        radius={[4, 4, 0, 0]}
-                                        maxBarSize={52}
-                                        isAnimationActive={false}
-                                    >
-                                        {solvedPerWeek.map(
-                                            ({ weekStart }, index) => (
-                                                <Cell
-                                                    key={weekStart}
-                                                    fill="var(--color-chart-accent)"
-                                                    fillOpacity={
-                                                        index ===
-                                                        solvedPerWeek.length - 1
-                                                            ? 1
-                                                            : 0.53
-                                                    }
-                                                />
-                                            ),
-                                        )}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        )}
-                    </div>
-                </section>
-
-                <section
-                    className="panel flex flex-col"
-                    aria-labelledby="difficulty-heading"
-                >
-                    <header className="panel-header">
-                        <span className="section-icon">
-                            <Layers3 aria-hidden="true" />
-                        </span>
-                        <h2 id="difficulty-heading" className="panel-heading">
-                            Difficulty Allocation
-                        </h2>
-                    </header>
-                    <div className="chart-body grow">
-                        {total === 0 ? (
-                            <div className="empty-state">
-                                <Layers3 aria-hidden="true" />
-                                <p>
-                                    Sync your account to see your difficulty
-                                    breakdown.
-                                </p>
-                            </div>
-                        ) : (
-                            <ul className="grid gap-4">
-                                {difficulties.map((level) => {
-                                    const count = difficulty[level];
-                                    const percent = Math.round(
-                                        (count / total) * 100,
-                                    );
-                                    return (
-                                        <li key={level} className="grid gap-2">
-                                            <div className="flex justify-between gap-2 text-xs">
-                                                <span
-                                                    className="font-semibold capitalize"
-                                                    style={{
-                                                        color: `var(--color-${level})`,
-                                                    }}
-                                                >
-                                                    {level}
-                                                </span>
-                                                <span className="tabular-nums text-muted">
-                                                    <strong className="font-semibold text-ink">
-                                                        {count}
-                                                    </strong>{" "}
-                                                    · {percent}%
-                                                </span>
-                                            </div>
-                                            <div
-                                                className="progress-track"
-                                                aria-hidden="true"
-                                            >
-                                                <div
-                                                    className="progress-fill"
-                                                    style={{
-                                                        width: `${percent}%`,
-                                                        backgroundColor: `var(--color-chart-${level})`,
-                                                    }}
-                                                />
-                                            </div>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        )}
-                    </div>
-                    <footer className="flex justify-between gap-2 border-t border-line px-4 py-3 text-xs text-muted">
-                        <span>Total synced</span>
-                        <span className="font-semibold tabular-nums text-ink">
-                            {total} solved problems
-                        </span>
-                    </footer>
                 </section>
             </div>
 

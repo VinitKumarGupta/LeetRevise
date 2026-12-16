@@ -214,7 +214,6 @@ button:not(:disabled) { cursor: pointer; }
   @keyframes skeleton { from { opacity: .55; } to { opacity: 1; } }
   .empty-state { display: grid; justify-items: center; text-align: center; gap: 9px; padding: 32px 16px; color: var(--color-muted); font-size: .8125rem; }
   .empty-state > svg { width: 24px; height: 24px; color: var(--color-accent); }
-  .chart-tooltip { background: var(--color-inset); border: 1px solid var(--color-line); padding: 8px 11px; border-radius: var(--radius-control); color: var(--color-ink); font-size: .75rem; }
   .tooltip-anchor { position: relative; display: inline-flex; }
   .tooltip {
     position: absolute;
