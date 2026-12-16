@@ -19,8 +19,9 @@ export function Landing() {
             <main className="landing-container landing-hero">
                 <h1 className="landing-title">Remember what you solve on LeetCode.</h1>
                 <p className="landing-lead">
-                    Sync your solves and revisit up to three problems a day.
-                    Keep notes as you go and set a weekly pace with room for rest.
+                    Sync your solves. Our algorithm picks up to three problems due each day,
+                    mixing patterns to better simulate interview conditions.
+                    You practice spotting the right approach on your own.
                 </p>
                 <Link to="/signup" className="button button-primary">
                     Start revising for free <ArrowRight aria-hidden="true" />
