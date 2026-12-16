@@ -6,20 +6,22 @@ LeetRevise is a spaced repetition app for coding interview practice. Import solv
 
 [Open LeetRevise](https://leetcode-revision-tracker.vercel.app)
 
-![LeetRevise dashboard showing due reviews, the daily goal, recent solves, and the community leaderboard with sample data](screenshots/leetrevise-dashboard.jpg)
+![LeetRevise dashboard with sample data showing weekly goals, three focus reviews, and two optional catch-up problems](screenshots/dashboard.png)
 
 ## How it works
 
 1. **Import your solves.** Link your public LeetCode profile and use **Sync Now** to import up to six new accepted problems per sync. You can also add a problem by URL or slug.
-2. **Review what’s due.** The revision queue prioritizes scheduled reviews while keeping older problems available. Search by title or topic, filter by difficulty or status, and star problems you want to revisit. Pause and resume individual review schedules as needed.
-3. **Log how it went.** Reviews follow six intervals of **1, 3, 7, 14, 30, and 90 days**. An easy recall advances the schedule, an effortful recall repeats the current interval, and a forgotten solution restarts at one day. Skipping postpones the review until tomorrow. You can save solution notes and revisit your review history on each problem.
+2. **Work through Today’s Focus Queue.** Start with up to three due problems. As you finish them, the list gets shorter. It refreshes the next day in your timezone. Extra reviews stay in **Catch-up** if you want more practice.
+3. **Log how it went.** Review intervals follow **3 → 10 → 28 → 60 days**. Easy advances one step, Effortful repeats it, and Forgotten moves back one step. An easy recall at the final step marks the problem as mastered. Skip postpones it until tomorrow.
+
+Topic tags stay hidden so you can recall the approach yourself. Open the pattern filter for targeted practice, and keep your notes and review history with each problem.
 
 ## Track your progress
 
-- **Daily goal and streaks.** Track three new solves and three reviews of earlier problems each day. See your current and best review streaks.
+- **Weekly goals and streaks.** Set targets for new solves and reviews with one or two rest days. The default Balanced pace includes 10 new problems, 10 reviews, and two rest days per week.
 - **Practice analytics.** See weekly solve activity, difficulty breakdown, and topics you’ve had trouble recalling.
-- **Email reminders.** Choose your timezone and reminder time. The digest includes due reviews and can surface older problems you haven’t reviewed yet. Use **Pause Revision** on the dashboard to take a break from emails and resume whenever you’re ready.
-- **Community leaderboard.** Compare scores, solved counts, and streaks across weekly, monthly, and all-time views.
+- **Email reminders.** Choose when to receive your daily digest. Use **Pause Revision** on the dashboard to pause emails while keeping your queue available.
+- **Community leaderboard.** Compare scores, solves, and streaks by week, month, or all time. Choose whether to show your LeetCode username in Settings.
 
 ## Contributing
 
