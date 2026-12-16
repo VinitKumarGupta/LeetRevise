@@ -3,7 +3,7 @@ import { CheckCircle2, CircleHelp, Target } from "lucide-react";
 import type { WeeklyGoalSummary } from "../services/useAnalytics.js";
 
 export const practiceListUrl =
-    "https://neetcode.io/practice/practice/neetcode250";
+    "https://neetcode.io/practice/practice/neetcode150";
 
 function GoalProgress({
     label,

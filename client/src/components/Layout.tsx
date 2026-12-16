@@ -99,7 +99,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         },
         { name: "Analytics", path: "/analytics", icon: BarChart3 },
         {
-            name: "NeetCode 250",
+            name: "NeetCode 150",
             path: practiceListUrl,
             icon: BookOpen,
             external: true,
