@@ -310,10 +310,8 @@ describe("Prioritization and Reminder Logic", () => {
             expect(result.totalDueCount).toBe(14);
             expect(result.visibleItems).toHaveLength(3);
             expect(result.catchUpItems).toHaveLength(11);
-            // Anchor is due-0 (Sliding Window), so top 3 should batch Sliding Window items together
-            expect(result.visibleItems.every((item) => item.primaryPattern === "Sliding Window")).toBe(true);
-            expect(result.visibleGroups).toHaveLength(1);
-            expect(result.visibleGroups[0].pattern).toBe("Sliding Window");
+            expect(result.visibleItems.map((item) => item.id)).toEqual(["due-0", "due-1", "due-2"]);
+            expect(result.visibleGroups).toHaveLength(3);
             expect(result.catchUpGroups.length).toBeGreaterThanOrEqual(2);
             expect(result.patternCounts).toEqual(
                 expect.arrayContaining([
@@ -324,7 +322,7 @@ describe("Prioritization and Reminder Logic", () => {
             );
         });
 
-        it("pairs a secondary pattern when the anchor pattern has only 1 due item", () => {
+        it("keeps the top review and prefers three distinct patterns", () => {
             const dueItems: PrioritizableProblem[] = [
                 createProblem({
                     id: "anchor-bs",
@@ -357,12 +355,28 @@ describe("Prioritization and Reminder Logic", () => {
             ];
 
             const result = selectDashboardDueQueue(dueItems, { limit: 3, now: fixedNow });
-            expect(result.visibleItems.map((i) => i.id)).toEqual(["anchor-bs", "graph-1", "graph-2"]);
+            expect(result.visibleItems.map((i) => i.id)).toEqual(["anchor-bs", "tp-only", "graph-1"]);
             expect(result.visibleGroups.map((g) => [g.pattern, g.items.length])).toEqual([
                 ["Binary Search", 1],
-                ["Graphs", 2],
+                ["Two Pointers", 1],
+                ["Graphs", 1],
             ]);
-            expect(result.catchUpItems.map((i) => i.id)).toEqual(["tp-only"]);
+            expect(result.catchUpItems.map((i) => i.id)).toEqual(["graph-2"]);
+        });
+
+        it("skips repeats until every available pattern is covered, then fills by priority", () => {
+            const due = ["Graph", "Graph", "Graph", "Binary Search"].map((topics, i) =>
+                createProblem({
+                    id: String(i),
+                    currentReviewStage: 1,
+                    reviewCount: 1,
+                    nextReviewAt: new Date(Date.UTC(2026, 9, 10 + i)),
+                    problem: { topics },
+                }),
+            );
+            const result = selectDashboardDueQueue(due, { now: fixedNow });
+            expect(result.visibleItems.map((item) => item.id)).toEqual(["0", "3", "1"]);
+            expect(result.catchUpItems.map((item) => item.id)).toEqual(["2"]);
         });
 
         it("supports filtering the due queue by a specific pattern chip", () => {

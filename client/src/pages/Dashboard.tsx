@@ -297,7 +297,7 @@ function DueQueueSection() {
     });
 
     const totalDue = queue?.totalDueCount ?? 0;
-    const visibleGroups = queue?.visibleGroups ?? [];
+    const visibleItems = queue?.visibleItems ?? [];
     const catchUpGroups = queue?.catchUpGroups ?? [];
     const catchUpCount = queue?.catchUpItems.length ?? 0;
     const patternCounts = queue?.patternCounts ?? [];
@@ -370,7 +370,7 @@ function DueQueueSection() {
                     </div>
                 ) : isError ? (
                     <Feedback tone="error">Could not load today’s reviews. Refresh to try again.</Feedback>
-                ) : visibleGroups.length === 0 ? (
+                ) : visibleItems.length === 0 ? (
                     <div className="empty-state">
                         <CalendarCheck aria-hidden="true" />
                         <p className="font-semibold text-ink">
@@ -395,12 +395,17 @@ function DueQueueSection() {
                         </p>
                     </div>
                 ) : (
-                    <PatternGroupList
-                        groups={visibleGroups}
-                        busyId={busyId}
-                        onSkip={(id) => skipMutation.mutate(id)}
-                        onPause={(id) => pauseMutation.mutate(id)}
-                    />
+                    <ul className="pattern-group divide-y divide-line">
+                        {visibleItems.map((item) => (
+                            <DueQueueRow
+                                key={item.id}
+                                item={item}
+                                busyId={busyId}
+                                onSkip={(id) => skipMutation.mutate(id)}
+                                onPause={(id) => pauseMutation.mutate(id)}
+                            />
+                        ))}
+                    </ul>
                 )}
 
                 {catchUpCount > 0 && (
@@ -501,7 +506,7 @@ export function Dashboard() {
 
     const title = "Dashboard";
     const description =
-        "Focus on today’s pattern-batched reviews and stay steady with your weekly budget.";
+        "Start with up to three reviews. Your focus queue refreshes tomorrow.";
 
     if (isLoading) {
         return (

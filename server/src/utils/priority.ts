@@ -211,9 +211,7 @@ export interface DashboardDueQueueResult<T> {
 }
 
 /**
- * Selects up to `limit` (default 3) visible due items for the dashboard, prioritizing by priority rank / overdue age
- * while preferring pairing due items that share the same primary pattern tag.
- * All remaining due items are returned in `catchUpItems` and grouped by pattern tag.
+ * Pick the highest-priority review per pattern, then fill spare slots by priority.
  */
 export function selectDashboardDueQueue<T extends PrioritizableProblem>(
     dueProblems: T[],
@@ -263,62 +261,27 @@ export function selectDashboardDueQueue<T extends PrioritizableProblem>(
         };
     }
 
-    const selected: (T & { primaryPattern: string })[] = [];
+    const visibleItems: typeof filtered = [];
     const selectedIds = new Set<string>();
+    const patterns = new Set<string>();
 
-    const pickItem = (item: T & { primaryPattern: string }) => {
-        if (!selectedIds.has(item.id) && selected.length < limit) {
-            selected.push(item);
-            selectedIds.add(item.id);
-        }
-    };
-
-    // 1. Always include the top-priority / most overdue anchor item
-    const anchor = filtered[0];
-    pickItem(anchor);
-
-    // 2. Prefer pairing items that share the anchor's pattern tag
-    for (const candidate of filtered) {
-        if (selected.length >= limit) break;
-        if (candidate.primaryPattern === anchor.primaryPattern) {
-            pickItem(candidate);
-        }
+    for (const item of filtered) {
+        if (visibleItems.length >= limit) break;
+        if (patterns.has(item.primaryPattern) || selectedIds.has(item.id)) continue;
+        patterns.add(item.primaryPattern);
+        selectedIds.add(item.id);
+        visibleItems.push(item);
     }
 
-    // 3. If slots remain, prefer pairing items from the highest-priority pattern that has >= 2 remaining items
-    if (selected.length < limit) {
-        const remaining = filtered.filter((item) => !selectedIds.has(item.id));
-        const remainingSlots = limit - selected.length;
-
-        if (remainingSlots >= 2) {
-            const remainingByPattern = new Map<string, (T & { primaryPattern: string })[]>();
-            for (const item of remaining) {
-                const list = remainingByPattern.get(item.primaryPattern);
-                if (list) list.push(item);
-                else remainingByPattern.set(item.primaryPattern, [item]);
-            }
-
-            for (const list of remainingByPattern.values()) {
-                if (list.length >= 2) {
-                    for (const item of list.slice(0, remainingSlots)) {
-                        pickItem(item);
-                    }
-                    break;
-                }
-            }
-        }
-
-        // Fill any remaining slots in priority order
-        for (const candidate of remaining) {
-            if (selected.length >= limit) break;
-            pickItem(candidate);
-        }
+    // A small pool (or a pattern filter) may require repeats.
+    for (const item of filtered) {
+        if (visibleItems.length >= limit) break;
+        if (selectedIds.has(item.id)) continue;
+        selectedIds.add(item.id);
+        visibleItems.push(item);
     }
 
-    // Group selected visible items by pattern so shared-pattern problems sit back-to-back
-    const visibleGroups = groupByPattern(selected);
-    const visibleItems = visibleGroups.flatMap((g) => g.items);
-
+    const visibleGroups = groupByPattern(visibleItems);
     const catchUpRaw = filtered.filter((item) => !selectedIds.has(item.id));
     const catchUpGroups = groupByPattern(catchUpRaw);
     const catchUpItems = catchUpGroups.flatMap((g) => g.items);
