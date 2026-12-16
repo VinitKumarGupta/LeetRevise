@@ -33,9 +33,7 @@ export const ProblemDetail: React.FC = () => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
-    const [trigger, setTrigger] = useState("");
-    const [invariant, setInvariant] = useState("");
-    const [edgeCase, setEdgeCase] = useState("");
+    const [notes, setNotes] = useState("");
     const [isSavingNotes, setIsSavingNotes] = useState(false);
     const [saveSuccess, setSaveSuccess] = useState(false);
     const [feedback, setFeedback] = useState<{
@@ -55,30 +53,23 @@ export const ProblemDetail: React.FC = () => {
         },
     });
 
-    const structuredNotes = problemData?.problem?.structuredNotes;
-    const legacyNoteText = problemData?.problem?.history?.[0]?.notes || "";
-
     useEffect(() => {
-        if (!problemData?.problem) return;
-        if (structuredNotes) {
-            setTrigger(structuredNotes.trigger || "");
-            setInvariant(structuredNotes.invariant || "");
-            setEdgeCase(structuredNotes.edgeCase || "");
-        } else {
-            setTrigger("");
-            setInvariant(legacyNoteText);
-            setEdgeCase("");
-        }
-    }, [problemData, structuredNotes, legacyNoteText]);
+        const problem = problemData?.problem;
+        if (!problem) return;
+
+        const saved = problem.structuredNotes;
+        const previous = saved
+            ? [saved.trigger, saved.invariant, saved.edgeCase].filter(Boolean).join("\n\n")
+            : problem.history?.[0]?.notes;
+        setNotes(problem.notes ?? previous ?? "");
+    }, [problemData]);
 
     const reviewMutation = useMutation({
         mutationFn: async (result: Outcome) => {
             setFeedback(null);
             const res = await api.post(`/problems/${id}/review`, {
                 result,
-                trigger,
-                invariant,
-                edgeCase,
+                notes,
             });
             return res.data;
         },
@@ -108,9 +99,7 @@ export const ProblemDetail: React.FC = () => {
             setIsSavingNotes(true);
             setSaveSuccess(false);
             const res = await api.patch(`/problems/${id}/notes`, {
-                trigger,
-                invariant,
-                edgeCase,
+                notes,
             });
             return res.data;
         },
@@ -169,7 +158,7 @@ export const ProblemDetail: React.FC = () => {
     const isMastered = problem.status === "completed";
     const progress = isMastered
         ? 100
-        : Math.min(100, (currentStage / (stages.length - 1)) * 100);
+        : ((currentStage + 0.5) / stages.length) * 100;
 
     const outcomeButtons: Array<{
         key: Outcome;
@@ -266,7 +255,7 @@ export const ProblemDetail: React.FC = () => {
                             style={{ width: `${progress}%` }}
                         />
                     </div>
-                    <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <ol className="mt-3 grid grid-cols-4">
                         {stages.map((interval, index) => {
                             const step = index + 1;
                             const isComplete =
@@ -334,51 +323,14 @@ export const ProblemDetail: React.FC = () => {
                         </button>
                     </header>
                     <div className="p-4 grid gap-4">
-                        <div className="structured-note-block">
-                            <label
-                                htmlFor="note-trigger"
-                                className="field-label"
-                            >
-                                1. Trigger
-                            </label>
-                            <textarea
-                                id="note-trigger"
-                                value={trigger}
-                                onChange={(e) => setTrigger(e.target.value)}
-                                placeholder="e.g. 'longest contiguous substring with at most K distinct chars → Sliding Window'."
-                                className="field min-h-24 resize-y leading-relaxed"
-                            />
-                        </div>
-                        <div className="structured-note-block">
-                            <label
-                                htmlFor="note-invariant"
-                                className="field-label"
-                            >
-                                2. Invariant
-                            </label>
-                            <textarea
-                                id="note-invariant"
-                                value={invariant}
-                                onChange={(e) => setInvariant(e.target.value)}
-                                placeholder="e.g. 'Window [l..r] always remains valid before updating maxLen'."
-                                className="field min-h-28 resize-y leading-relaxed"
-                            />
-                        </div>
-                        <div className="structured-note-block">
-                            <label
-                                htmlFor="note-edge-case"
-                                className="field-label"
-                            >
-                                3. Edge cases
-                            </label>
-                            <textarea
-                                id="note-edge-case"
-                                value={edgeCase}
-                                onChange={(e) => setEdgeCase(e.target.value)}
-                                placeholder="e.g. 'empty or single element, negatives and zeros, empty strings, etc'."
-                                className="field min-h-24 resize-y leading-relaxed"
-                            />
-                        </div>
+                        <textarea
+                            id="problem-notes"
+                            aria-labelledby="notes-heading"
+                            value={notes}
+                            onChange={(event) => setNotes(event.target.value)}
+                            placeholder="What triggered the idea? What invariant did you use? Any edge cases?"
+                            className="field min-h-48 resize-y leading-relaxed"
+                        />
                         <span role="status" className="sr-only">
                             {saveSuccess ? "Notes saved." : ""}
                         </span>
