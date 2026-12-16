@@ -325,6 +325,7 @@ export const ProblemDetail: React.FC = () => {
                     <div className="p-4 grid gap-4">
                         <textarea
                             id="problem-notes"
+                            spellCheck={false}
                             aria-labelledby="notes-heading"
                             value={notes}
                             onChange={(event) => setNotes(event.target.value)}
