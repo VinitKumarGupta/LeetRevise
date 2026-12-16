@@ -12,6 +12,7 @@ import {
     selectDashboardDueQueue,
 } from "../utils/priority.js";
 import { groupByPattern, resolvePrimaryPattern } from "../utils/patterns.js";
+import { createLocalDayFormatter } from "../utils/localDay.js";
 
 const router = Router();
 
@@ -53,9 +54,9 @@ function buildStructuredNotes(
     const trigger = solvedProblem.noteTrigger ?? "";
     const invariant = solvedProblem.noteInvariant ?? "";
     const edgeCase = solvedProblem.noteEdgeCase ?? "";
-    const hasStructured = Boolean(
-        trigger.trim() || invariant.trim() || edgeCase.trim(),
-    );
+    // Null fields predate personal notes. A saved empty string is an intentional clear.
+    const hasStructured = solvedProblem.noteTrigger != null ||
+        solvedProblem.noteInvariant != null || solvedProblem.noteEdgeCase != null;
     const legacyNotes =
         history?.find((h) => h.notes && h.notes.trim())?.notes?.trim() ?? "";
 
@@ -64,6 +65,21 @@ function buildStructuredNotes(
         invariant: hasStructured ? invariant : legacyNotes,
         edgeCase,
         legacyMigrated: !hasStructured && Boolean(legacyNotes),
+    };
+}
+
+function mergedNotes(fields: ReturnType<typeof buildStructuredNotes>) {
+    return [fields.trigger, fields.invariant, fields.edgeCase].filter(Boolean).join("\n\n");
+}
+
+function noteChanges({ notes, trigger, invariant, edgeCase }: z.infer<typeof updateNotesSchema>) {
+    if (notes !== undefined && trigger === undefined && invariant === undefined && edgeCase === undefined) {
+        return { noteTrigger: null, noteInvariant: notes, noteEdgeCase: null };
+    }
+    return {
+        ...(trigger !== undefined && { noteTrigger: trigger }),
+        ...(invariant !== undefined && { noteInvariant: invariant }),
+        ...(edgeCase !== undefined && { noteEdgeCase: edgeCase }),
     };
 }
 
@@ -269,26 +285,19 @@ router.get(
                 : 3;
 
             const now = new Date();
-            const startOfToday = new Date(
-                now.getFullYear(),
-                now.getMonth(),
-                now.getDate(),
-            );
-
-            const activeDue = await db.solvedProblem.findMany({
-                where: {
-                    userId,
-                    status: "active",
-                    nextReviewAt: { lte: now },
-                },
-                include: {
-                    problem: true,
-                },
-            });
+            const [user, activeDue] = await Promise.all([
+                db.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true } }),
+                db.solvedProblem.findMany({
+                    where: { userId, status: "active", nextReviewAt: { lte: now } },
+                    include: { problem: true },
+                }),
+            ]);
+            const formatDay = createLocalDayFormatter(user.timezone);
+            const day = formatDay(now);
 
             const enriched = activeDue.map((item) => {
                 const nextReview = new Date(item.nextReviewAt);
-                const dueStatus = nextReview < startOfToday ? "overdue" : "due";
+                const dueStatus = formatDay(nextReview) < day ? "overdue" : "due";
                 const normalizedStage = normalizeReviewStage(item.currentReviewStage);
                 return {
                     ...item,
@@ -302,13 +311,34 @@ router.get(
                 };
             });
 
-            const selection = selectDashboardDueQueue(enriched, {
-                limit,
-                pattern,
-                now,
-            });
+            // Freeze the full, unfiltered batch before applying any view preferences.
+            const where = { userId_day: { userId, day } };
+            let plan = await db.dailyFocus.findUnique({ where });
+            const selection = selectDashboardDueQueue(enriched, { limit: 3, now });
+            if (!plan) {
+                const ids = selection.visibleItems.map((item) => item.id);
+                // Concurrent first visits must both use the winning insert.
+                await db.dailyFocus.createMany({ data: [{ userId, day, ids }], skipDuplicates: true });
+                plan = await db.dailyFocus.findUniqueOrThrow({ where });
+            }
 
-            return res.json(selection);
+            const allDue = [...selection.visibleItems, ...selection.catchUpItems];
+            const filtered = allDue.filter((item) => !pattern || item.primaryPattern === pattern);
+            const byId = new Map(filtered.map((item) => [item.id, item]));
+            const visibleItems = plan.ids.flatMap((id) => byId.get(id) ?? []).slice(0, limit);
+            const visibleIds = new Set(visibleItems.map((item) => item.id));
+            const catchUpItems = filtered.filter((item) => !visibleIds.has(item.id));
+            res.set("Cache-Control", "private, no-store");
+            return res.json({
+                visibleItems,
+                visibleGroups: groupByPattern(visibleItems),
+                catchUpItems,
+                catchUpGroups: groupByPattern(catchUpItems),
+                totalDueCount: allDue.length,
+                filteredDueCount: filtered.length,
+                patternCounts: selection.patternCounts,
+                focusCount: plan.ids.length,
+            });
         } catch (error) {
             console.error("Fetch dashboard due queue error:", error);
             return res.status(500).json({ message: "Internal server error" });
@@ -380,6 +410,7 @@ router.get(
                     intervalDays: getStageIntervalDays(normalizedStage),
                     primaryPattern,
                     structuredNotes,
+                    notes: mergedNotes(structuredNotes),
                     dueStatus,
                 },
             });
@@ -423,18 +454,7 @@ router.post(
                   ? "active"
                   : solvedProblem.status;
 
-            const noteData: Record<string, string | undefined> = {};
-            if (trigger !== undefined) noteData.noteTrigger = trigger;
-            if (invariant !== undefined) noteData.noteInvariant = invariant;
-            else if (
-                notes !== undefined &&
-                !solvedProblem.noteTrigger &&
-                !solvedProblem.noteInvariant &&
-                !solvedProblem.noteEdgeCase
-            ) {
-                noteData.noteInvariant = notes;
-            }
-            if (edgeCase !== undefined) noteData.noteEdgeCase = edgeCase;
+            const noteData = noteChanges({ notes, trigger, invariant, edgeCase });
 
             // Update the solved problem record
             const updated = await db.solvedProblem.update({
@@ -484,7 +504,7 @@ router.post(
     },
 );
 
-// UPDATE STRUCTURED PERSONAL NOTES FOR A PROBLEM
+// UPDATE PERSONAL NOTES FOR A PROBLEM
 router.patch(
     "/:id/notes",
     authenticateToken,
@@ -505,33 +525,15 @@ router.patch(
                     .json({ message: "Problem tracking record not found" });
             }
 
-            const hasStructuredInput =
-                trigger !== undefined ||
-                invariant !== undefined ||
-                edgeCase !== undefined;
-
             const updated = await db.solvedProblem.update({
                 where: { id },
-                data: hasStructuredInput
-                    ? {
-                          ...(trigger !== undefined
-                              ? { noteTrigger: trigger }
-                              : {}),
-                          ...(invariant !== undefined
-                              ? { noteInvariant: invariant }
-                              : {}),
-                          ...(edgeCase !== undefined
-                              ? { noteEdgeCase: edgeCase }
-                              : {}),
-                      }
-                    : {
-                          noteInvariant: notes ?? "",
-                      },
+                data: noteChanges({ notes, trigger, invariant, edgeCase }),
             });
-
+            const structuredNotes = buildStructuredNotes(updated);
             return res.json({
                 message: "Notes updated successfully",
-                structuredNotes: buildStructuredNotes(updated),
+                notes: mergedNotes(structuredNotes),
+                structuredNotes,
             });
         } catch (error: any) {
             if (error instanceof z.ZodError) {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -71,6 +71,7 @@ interface PatternGroup<T> {
 }
 
 interface DashboardQueueResponse {
+    focusCount: number;
     visibleItems: DueQueueItem[];
     visibleGroups: PatternGroup<DueQueueItem>[];
     catchUpItems: DueQueueItem[];
@@ -382,27 +383,35 @@ function PatternGroupList({
 }
 
 function DueQueueSection() {
+    const { user } = useAuth();
+    const timeZone = user?.timezone || "UTC";
+    const [day, setDay] = useState(() => new Date().toLocaleDateString("en-CA", { timeZone }));
+    useEffect(() => {
+        const updateDay = () => setDay(new Date().toLocaleDateString("en-CA", { timeZone }));
+        updateDay();
+        const timer = window.setInterval(updateDay, 30_000);
+        window.addEventListener("focus", updateDay);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener("focus", updateDay);
+        };
+    }, [timeZone]);
+
     const queryClient = useQueryClient();
     const [selectedPattern, setSelectedPattern] = useState<string | null>(null);
     const [catchUpOpen, setCatchUpOpen] = useState(false);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [actionFeedback, setActionFeedback] = useState<string | null>(null);
 
-    const { data: queue, isLoading } = useQuery({
-        queryKey: ["dashboard-queue", selectedPattern],
-        queryFn: async () => {
-            const res = await api.get<DashboardQueueResponse>(
+    const { data: queue, isLoading, isError } = useQuery({
+        queryKey: ["dashboard-queue", user?.id, timeZone, day, selectedPattern],
+        enabled: Boolean(user),
+        queryFn: async ({ signal }) => {
+            const { data } = await api.get<DashboardQueueResponse>(
                 "/problems/dashboard-queue",
-                {
-                    params: {
-                        limit: 3,
-                        ...(selectedPattern
-                            ? { pattern: selectedPattern }
-                            : {}),
-                    },
-                },
+                { params: { limit: 3, pattern: selectedPattern || undefined }, signal },
             );
-            return res.data;
+            return data;
         },
     });
 
@@ -445,7 +454,7 @@ function DueQueueSection() {
     const patternCounts = queue?.patternCounts ?? [];
 
     return (
-        <section className="panel" aria-labelledby="due-queue-heading">
+        <section className="panel focus-queue" aria-labelledby="due-queue-heading">
             <header className="panel-header flex-wrap">
                 <span className="section-icon">
                     <Layers aria-hidden="true" />
@@ -455,8 +464,7 @@ function DueQueueSection() {
                         Today’s Focus Queue
                     </h2>
                     <p className="text-xs text-muted">
-                        Capped at up to 3 pattern-paired reviews so you stay
-                        focused without queue overload.
+                        Up to three reviews a day. Catch-up is optional.
                     </p>
                 </div>
                 <Link
@@ -469,7 +477,7 @@ function DueQueueSection() {
             </header>
 
             <div className="p-4 grid gap-4">
-                {patternCounts.length > 0 && (
+                {(patternCounts.length > 0 || selectedPattern) && (
                     <details className="pattern-filters">
                         <summary>Filter by pattern{selectedPattern && " · Active"}</summary>
                         <div
@@ -511,13 +519,17 @@ function DueQueueSection() {
                         <div className="skeleton h-20" />
                         <div className="skeleton h-20" />
                     </div>
+                ) : isError ? (
+                    <Feedback tone="error">Could not load today’s reviews. Refresh to try again.</Feedback>
                 ) : visibleGroups.length === 0 ? (
                     <div className="empty-state">
                         <CalendarCheck aria-hidden="true" />
                         <p className="font-semibold text-ink">
                             {selectedPattern
-                                ? `No ${selectedPattern} reviews due right now.`
-                                : "All caught up on due reviews!"}
+                                ? `No ${selectedPattern} reviews left in today’s focus queue.`
+                                : (queue?.focusCount ?? 0) > 0
+                                  ? "Today’s focus queue is clear!"
+                                  : "No focus reviews for today."}
                         </p>
                         <p>
                             {selectedPattern ? (
@@ -529,7 +541,7 @@ function DueQueueSection() {
                                     Show all patterns
                                 </button>
                             ) : (
-                                "Solved problems appear here when their 3 → 10 → 28 → 60 day milestone arrives."
+                                "Your next focus queue starts tomorrow."
                             )}
                         </p>
                     </div>

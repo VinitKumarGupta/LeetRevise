@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS "DailyFocus" (
+    "userId" TEXT NOT NULL REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    "day" TEXT NOT NULL,
+    "ids" TEXT[] NOT NULL,
+    PRIMARY KEY ("userId", "day")
+);

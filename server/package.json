@@ -12,6 +12,7 @@
         "db:migrate": "npx prisma migrate dev",
         "db:revision-email-pause": "prisma db execute --schema prisma/schema.prisma --file prisma/patches/revision-email-pause.sql",
         "db:leaderboard-username-visibility": "prisma db execute --schema prisma/schema.prisma --file prisma/patches/leaderboard-username-visibility.sql",
+        "db:daily-focus": "prisma db execute --schema prisma/schema.prisma --file prisma/patches/daily-focus.sql",
         "db:studio": "npx prisma studio",
         "db:generate": "npx prisma generate"
     },

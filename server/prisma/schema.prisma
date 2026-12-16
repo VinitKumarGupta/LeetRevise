@@ -26,6 +26,7 @@ model User {
   updatedAt               DateTime        @updatedAt
   solvedProblems          SolvedProblem[]
   syncLogs                SyncLog[]
+  focusPlans              DailyFocus[]
 }
 
 model Problem {
@@ -85,3 +86,12 @@ model SyncLog {
   user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+
+model DailyFocus {
+  userId String
+  day    String
+  ids    String[]
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+}
