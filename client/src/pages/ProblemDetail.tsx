@@ -345,7 +345,7 @@ export const ProblemDetail: React.FC = () => {
                                 id="note-trigger"
                                 value={trigger}
                                 onChange={(e) => setTrigger(e.target.value)}
-                                placeholder="e.g. 'longest contiguous substring with at most K distinct chars -> Sliding Window'."
+                                placeholder="e.g. 'longest contiguous substring with at most K distinct chars → Sliding Window'."
                                 className="field min-h-24 resize-y leading-relaxed"
                             />
                         </div>
