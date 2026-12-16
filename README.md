@@ -11,7 +11,7 @@ LeetRevise is a spaced repetition app for coding interview practice. Import solv
 ## How it works
 
 1. **Import your solves.** Link your public LeetCode profile and use **Sync Now** to import up to six new accepted problems per sync. You can also add a problem by URL or slug.
-2. **Work through Today’s Focus Queue.** Start with up to three due problems. As you finish them, the list gets shorter. It refreshes the next day in your timezone. Extra reviews stay in **Catch-up** if you want more practice.
+2. **Work through Today’s Focus Queue.** LeetRevise picks up to three due problems each day. It starts with your highest-priority review, then picks the top review from each new pattern until the queue is full. If fewer patterns are available, it fills the remaining spots in priority order. As you finish them, the list gets shorter. It refreshes the next day in your timezone. Extra reviews stay in **Catch-up** if you want more practice.
 3. **Log how it went.** Review intervals follow **3 → 10 → 28 → 60 days**. Easy advances one step, Effortful repeats it, and Forgotten moves back one step. An easy recall at the final step marks the problem as mastered. Skip postpones it until tomorrow.
 
 Topic tags stay hidden so you can recall the approach yourself. Open the pattern filter for targeted practice, and keep your notes and review history with each problem.
