@@ -17,7 +17,7 @@ export function AuthLayout({ formId, title, description, children }: {
               <p className="auth-intro-title">A little practice goes a long way.</p>
               <p>Track what you solve on LeetCode and revisit it when it’s due.</p>
             </div>
-            <img src="/study-buddy.jpg" width="960" height="720" alt="" />
+            <img src="/study-buddy.png" width="1448" height="1086" alt="" />
           </div>
           <section className="auth-card" aria-labelledby={formId}>
             <header>

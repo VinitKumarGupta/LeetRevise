@@ -1,5 +1,15 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api.js';
+import { isAxiosError } from 'axios';
+
+function authError(error: unknown, fallback: string) {
+  if (!isAxiosError(error)) return new Error(fallback);
+  const { response } = error;
+  if ((!response && error.request) || [502, 503, 504].includes(response?.status ?? 0)) {
+    return new Error('Unable to reach LeetRevise. Check your connection and try again in a minute.');
+  }
+  return new Error(response?.data?.message || fallback);
+}
 
 export interface User {
   id: string;
@@ -59,8 +69,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         setUser(response.data.user);
       }
-    } catch (error: any) {
-      throw new Error(error.response?.data?.message || 'Login failed');
+    } catch (error) {
+      throw authError(error, 'Login failed');
     }
   };
 
@@ -73,8 +83,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         setUser(response.data.user);
       }
-    } catch (error: any) {
-      throw new Error(error.response?.data?.message || 'Registration failed');
+    } catch (error) {
+      throw authError(error, 'Registration failed');
     }
   };
 

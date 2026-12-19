@@ -601,9 +601,9 @@ export function Dashboard() {
                 />
                 <img
                     className="dashboard-art"
-                    src="/study-buddy.jpg"
-                    width="960"
-                    height="720"
+                    src="/study-buddy.png"
+                    width="1448"
+                    height="1086"
                     alt=""
                 />
             </div>
