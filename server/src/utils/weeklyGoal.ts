@@ -29,6 +29,7 @@ export const PACE_PRESETS: Record<Exclude<PacePreset, 'custom'>, Omit<WeeklyGoal
 
 export interface TrackedProblemForGoal {
   solvedAt: Date;
+  createdAt?: Date;
   history: { reviewedAt: Date; result: string }[];
 }
 
@@ -121,8 +122,9 @@ export function getWeeklyGoalProgress(
 
   for (let i = 0; i < problems.length; i++) {
     const problem = problems[i];
-    if (problem.solvedAt <= now) {
-      const solveDay = formatDay(problem.solvedAt);
+    const addedAt = problem.createdAt ?? problem.solvedAt;
+    if (addedAt <= now) {
+      const solveDay = formatDay(addedAt);
       if (solveDay >= weekStart && solveDay <= todayKey) {
         weeklyNewCount++;
         activeDays.add(solveDay);
@@ -194,8 +196,9 @@ export function calculateWeeklyStreak(
 
   for (let i = 0; i < problems.length; i++) {
     const problem = problems[i];
-    if (problem.solvedAt <= now) {
-      const solveDay = formatDay(problem.solvedAt);
+    const addedAt = problem.createdAt ?? problem.solvedAt;
+    if (addedAt <= now) {
+      const solveDay = formatDay(addedAt);
       activeDays.add(solveDay);
       const wk = getWeekStartDayKey(solveDay);
       weekUnits.set(wk, (weekUnits.get(wk) ?? 0) + 1);

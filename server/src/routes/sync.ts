@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import db from '../db.js';
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js';
-import { syncUserSubmissions } from '../services/syncService.js';
+import { previewSync, syncUserSubmissions } from '../services/syncService.js';
 import { scheduleInitialReview } from '../utils/scheduler.js';
 import { resolvePrimaryPattern } from '../utils/patterns.js';
 import { resolveSolveDate } from '../utils/localDay.js';
@@ -34,7 +34,10 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       });
     }
 
-    const result = await syncUserSubmissions(req.user!.id, user.leetcodeUsername);
+    const { selectedSlugs } = z.object({
+      selectedSlugs: z.array(z.string().min(1)).min(1).max(40),
+    }).parse(req.body);
+    const result = await syncUserSubmissions(req.user!.id, user.leetcodeUsername, selectedSlugs);
     return res.json({
       message: 'Sync completed successfully.',
       ...result,
@@ -44,6 +47,22 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
     return res.status(500).json({
       message: error.message || 'Synchronization failed.',
     });
+  }
+});
+
+router.get('/preview', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    const user = await db.user.findUnique({
+      where: { id: req.user!.id },
+      select: { leetcodeUsername: true },
+    });
+    if (!user?.leetcodeUsername) {
+      return res.status(400).json({ message: 'Connect a LeetCode username in settings first.' });
+    }
+    return res.json({ problems: await previewSync(req.user!.id, user.leetcodeUsername) });
+  } catch (error) {
+    console.error('Sync preview error:', error);
+    return res.status(500).json({ message: 'Unable to fetch LeetCode submissions.' });
   }
 });
 

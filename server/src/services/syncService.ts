@@ -3,7 +3,6 @@ import { scheduleInitialReview } from '../utils/scheduler.js';
 import { resolvePrimaryPattern } from '../utils/patterns.js';
 
 const LEETCODE_GRAPHQL_URL = 'https://leetcode.com/graphql';
-const MAX_NEW_PROBLEMS_PER_SYNC = 6;
 
 interface Submission {
   title: string;
@@ -119,13 +118,46 @@ async function fetchQuestionDetails(titleSlug: string): Promise<QuestionDetails>
   }
 }
 
+async function getAcceptedSubmissions(username: string) {
+  // 1. Fetch recent submissions from LeetCode
+  const submissions = await fetchRecentSubmissions(username);
+
+  // 2. Filter for accepted (solved) submissions
+  const solvedSubmissions = submissions.filter(
+    (sub) => sub.statusDisplay === 'Accepted'
+  );
+
+  // 3. Keep each problem's earliest accepted timestamp in the fetched history.
+  const uniqueSolvedSlugs = new Map<string, Submission>();
+  for (const sub of solvedSubmissions) {
+    const previous = uniqueSolvedSlugs.get(sub.titleSlug);
+    if (!previous || Number(sub.timestamp) < Number(previous.timestamp)) {
+    uniqueSolvedSlugs.set(sub.titleSlug, sub);
+    }
+  }
+
+  return uniqueSolvedSlugs;
+}
+
+export async function previewSync(userId: string, username: string) {
+  const submissions = await getAcceptedSubmissions(username);
+  const existing = await db.solvedProblem.findMany({
+    where: { userId },
+    select: { problem: { select: { titleSlug: true } } },
+  });
+  const tracked = new Set(existing.map((item) => item.problem.titleSlug));
+  return Array.from(submissions.values())
+    .filter((item) => !tracked.has(item.titleSlug))
+    .map(({ title, titleSlug, timestamp }) => ({ title, titleSlug, timestamp }));
+}
+
 /**
  * Syncs LeetCode solved problems for a user.
  * 
  * @param userId The database user ID
  * @param username The LeetCode username
  */
-export async function syncUserSubmissions(userId: string, username: string): Promise<{
+export async function syncUserSubmissions(userId: string, username: string, selectedSlugs: string[]): Promise<{
   newProblemsCount: number;
   duplicatesSkippedCount: number;
 }> {
@@ -133,28 +165,11 @@ export async function syncUserSubmissions(userId: string, username: string): Pro
   let duplicatesSkippedCount = 0;
 
   try {
-    // 1. Fetch recent submissions from LeetCode
-    const submissions = await fetchRecentSubmissions(username);
-
-    // 2. Filter for accepted (solved) submissions
-    const solvedSubmissions = submissions.filter(
-      (sub) => sub.statusDisplay === 'Accepted'
-    );
-
-    // 3. Keep each problem's earliest accepted timestamp in the fetched history.
-    const uniqueSolvedSlugs = new Map<string, Submission>();
-    for (const sub of solvedSubmissions) {
-      const previous = uniqueSolvedSlugs.get(sub.titleSlug);
-      if (!previous || Number(sub.timestamp) < Number(previous.timestamp)) {
-        uniqueSolvedSlugs.set(sub.titleSlug, sub);
-      }
-    }
+    const uniqueSolvedSlugs = await getAcceptedSubmissions(username);
 
     // 4. Process each solved problem
     for (const [titleSlug, sub] of uniqueSolvedSlugs.entries()) {
-      if (newProblemsCount >= MAX_NEW_PROBLEMS_PER_SYNC) {
-        break;
-      }
+      if (!selectedSlugs.includes(titleSlug)) continue;
 
       // Find if we already have this problem solved by this user
       const existingSolved = await db.solvedProblem.findFirst({

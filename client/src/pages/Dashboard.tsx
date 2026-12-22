@@ -1,3 +1,4 @@
+import { SyncDialog } from '../components/SyncDialog.js';
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -478,31 +479,17 @@ export function Dashboard() {
 
     const { data: analytics, isLoading, error } = useAnalytics();
 
-    const syncMutation = useMutation({
-        mutationFn: async () => {
-            setSyncFeedback(null);
-            const res = await api.post("/sync");
-            return res.data;
-        },
-        onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ["analytics"] });
-            queryClient.invalidateQueries({ queryKey: ["dashboard-queue"] });
-            queryClient.invalidateQueries({ queryKey: ["problems"] });
-            queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
-            setSyncFeedback({
-                tone: "success",
-                message: `Sync successful. Imported ${data.newProblemsCount} new ${data.newProblemsCount === 1 ? "problem" : "problems"}.`,
-            });
-        },
-        onError: (err: any) => {
-            setSyncFeedback({
-                tone: "error",
-                message:
-                    err.response?.data?.message ||
-                    "Sync failed. Check username configuration.",
-            });
-        },
-    });
+    const [syncOpen, setSyncOpen] = useState(false);
+    const handleImported = (count: number) => {
+        setSyncOpen(false);
+        for (const key of ["analytics", "dashboard-queue", "problems", "leaderboard", "syncHistory"]) {
+            queryClient.invalidateQueries({ queryKey: [key] });
+        }
+        setSyncFeedback({
+            tone: "success",
+            message: `Imported ${count} new ${count === 1 ? "problem" : "problems"}.`,
+        });
+    };
 
     const title = "Dashboard";
     const description =
@@ -581,24 +568,18 @@ export function Dashboard() {
                             <button
                                 type="button"
                                 className="button button-primary"
-                                onClick={() => syncMutation.mutate()}
-                                disabled={syncMutation.isPending}
+                                onClick={() => { setSyncFeedback(null); setSyncOpen(true); }}
+
                             >
                                 <RefreshCw
                                     aria-hidden="true"
-                                    className={
-                                        syncMutation.isPending
-                                            ? "animate-spin"
-                                            : ""
-                                    }
                                 />
-                                {syncMutation.isPending
-                                    ? "Syncing…"
-                                    : "Sync Now"}
+                                Sync Now
                             </button>
                         </div>
                     }
                 />
+                {syncOpen && <SyncDialog onClose={() => setSyncOpen(false)} onImported={handleImported} />}
                 <img
                     className="dashboard-art"
                     src="/study-buddy.png"

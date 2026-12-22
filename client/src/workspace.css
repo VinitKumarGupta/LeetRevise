@@ -487,3 +487,16 @@
 .focus-queue .panel-header { border-bottom-color: #c3d8bc; }
 .focus-queue .section-icon { background: var(--color-panel); }
 .focus-queue .empty-state { color: var(--color-accent-bright); }
+
+.sync-dialog {
+  width: min(460px, calc(100vw - 32px));
+  max-height: 85vh;
+  margin: auto;
+  padding: 24px;
+  color: var(--color-ink);
+}
+.sync-dialog[open] { display: grid; gap: 14px; }
+.sync-dialog::backdrop { background: #0008; }
+.sync-dialog-list { display: grid; gap: 10px; max-height: 38vh; overflow-y: auto; }
+.sync-dialog-list label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.sync-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }

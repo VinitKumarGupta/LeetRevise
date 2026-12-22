@@ -1,3 +1,4 @@
+import { SyncDialog } from '../components/SyncDialog.js';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext.js';
@@ -60,22 +61,14 @@ export const SyncAccount: React.FC = () => {
     },
   });
 
-  // Sync mutation
-  const syncMutation = useMutation({
-    mutationFn: async () => {
-      const res = await api.post('/sync');
-      return res.data;
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['syncHistory'] });
-      queryClient.invalidateQueries({ queryKey: ['analytics'] });
-      queryClient.invalidateQueries({ queryKey: ['problems'] });
-      alert(`Sync successful! Imported ${data.newProblemsCount} new problem(s).`);
-    },
-    onError: (err: any) => {
-      alert(err.response?.data?.message || 'Sync failed. Verify username public profile settings.');
-    },
-  });
+  const [syncOpen, setSyncOpen] = useState(false);
+  const handleImported = (count: number) => {
+    setSyncOpen(false);
+    for (const key of ['syncHistory', 'analytics', 'problems', 'dashboard-queue']) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
+    setManualMessage(`Imported ${count} new problems.`);
+  };
 
   // Manual problem add mutation
   const manualAddMutation = useMutation({
@@ -192,7 +185,7 @@ export const SyncAccount: React.FC = () => {
               <span>Synchronize Submissions</span>
             </h2>
             <p className="text-xs text-muted leading-relaxed">
-              When you click **Sync Now**, the tracker contacts LeetCode's public API to query your latest resolved problems. Only successfully accepted submissions not yet tracked in your revision schedule will be imported.
+              When you click **Sync Now**, the tracker contacts LeetCode's public API to query your latest resolved problems. Choose which new accepted problems to import before adding them to your revision schedule.
             </p>
             
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-1 p-4 rounded-xl bg-inset border border-line">
@@ -203,16 +196,17 @@ export const SyncAccount: React.FC = () => {
                 </span>
               </div>
               <button
-                onClick={() => syncMutation.mutate()}
-                disabled={syncMutation.isPending || !user?.leetcodeUsername}
+                onClick={() => setSyncOpen(true)}
+                disabled={!user?.leetcodeUsername}
                 className="button button-primary w-full sm:w-auto"
               >
-                <RefreshCw className={`w-4 h-4 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
-                <span>{syncMutation.isPending ? 'Fetching Submissions...' : 'Sync Now'}</span>
+                <RefreshCw className={'w-4 h-4'} />
+                <span>Sync Now</span>
               </button>
             </div>
           </div>
 
+          {syncOpen && <SyncDialog onClose={() => setSyncOpen(false)} onImported={handleImported} />}
           {/* Sync History Logs */}
           <div className="panel p-4 sm:p-6 flex flex-col gap-4">
             <h2 className="font-display font-bold text-lg text-ink flex items-center gap-2">
