@@ -28,9 +28,9 @@
   place-items: center;
   border-radius: 12px;
   background: var(--color-butter);
-  border: 1px solid #dccc9c;
+  border: 1px solid #28667b;
   color: var(--color-accent-bright);
-  box-shadow: 0 2px 0 #e5d6b5;
+  box-shadow: 0 2px 0 #012333;
   transform: rotate(-6deg);
 }
 .brand-mark svg { width: 21px; height: 21px; stroke-width: 2.1; }
@@ -59,7 +59,7 @@
 .nav-count { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .sidebar-bottom { display: grid; gap: 13px; margin-block-start: auto; }
 .goal { padding: 13px; background: var(--color-mint); border: 1px solid var(--accent-line); border-radius: 16px; }
-.goal .progress-track { background: #c9ddc3; }
+.goal .progress-track { background: #155167; }
 .goal-title, .goal-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .goal-title { position: relative; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; font-size: .8125rem; font-weight: 800; }
 .goal-title > div, .goal-title > span { white-space: nowrap; }
@@ -112,8 +112,8 @@
 .panel-header { display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 12px 17px; border-bottom: 1px solid var(--line-soft); }
 .panel-header > :last-child.panel-action { margin-inline-start: auto; }
 .panel-header .section-icon { width: 36px; height: 36px; }
-.leaderboard-card .section-icon { background: var(--color-butter); color: var(--color-medium); border-color: #e7d29e; }
-.recent-card .section-icon { background: var(--color-peach); color: var(--color-hard); border-color: #eac4b5; }
+.leaderboard-card .section-icon { background: var(--color-butter); color: var(--color-medium); border-color: #68551f; }
+.recent-card .section-icon { background: var(--color-peach); color: var(--color-hard); border-color: #78432c; }
 .panel-action .tooltip { inset-inline: auto 0; transform: none; }
 .leader-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; }
 .leader-controls .segment { padding-inline: 7px; }
@@ -148,8 +148,8 @@
 .settings-page { width: min(100%, 940px); }
 .settings-sections { display: grid; gap: 14px; }
 .settings-section { padding: 18px 20px 20px; }
-.settings-section:nth-child(2) .section-icon { background: var(--color-butter); color: var(--color-medium); border-color: #e7d29e; }
-.settings-section:nth-child(3) .section-icon { background: var(--color-peach); color: var(--color-hard); border-color: #eac4b5; }
+.settings-section:nth-child(2) .section-icon { background: var(--color-butter); color: var(--color-medium); border-color: #68551f; }
+.settings-section:nth-child(3) .section-icon { background: var(--color-peach); color: var(--color-hard); border-color: #78432c; }
 .settings-section > header { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 15px; }
 .settings-section > header .panel-heading { margin-top: 1px; }
 .settings-section > header p { margin-top: 3px; font-size: .8125rem; color: var(--color-muted); }
@@ -179,7 +179,7 @@
   transition: background-color var(--ui-duration) var(--ease-ui), border-color var(--ui-duration) var(--ease-ui);
 }
 .queue-card:hover { background: color-mix(in srgb, var(--color-raised) 43%, var(--color-panel)); border-color: var(--color-control); }
-.queue-card[data-starred="true"] { border-inline-start: 4px solid #d3a743; padding-inline-start: 11px; }
+.queue-card[data-starred="true"] { border-inline-start: 4px solid #ffb703; padding-inline-start: 11px; }
 .queue-card-info { display: grid; flex: 1 1 0; min-width: 0; gap: 6px; }
 .queue-card-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .queue-card-title a { font-size: 1rem; font-weight: 800; overflow-wrap: anywhere; }
@@ -196,7 +196,7 @@
   place-items: center;
   padding: 24px clamp(15px, 4vw, 60px) 36px;
   background-color: var(--color-canvas);
-  background-image: radial-gradient(#dfd3b96b 1px, transparent 1px);
+  background-image: radial-gradient(#23576a6b 1px, transparent 1px);
   background-size: 20px 20px;
 }
 .auth-shell { width: min(100%, 1060px); display: grid; gap: 19px; }
@@ -208,7 +208,7 @@
   background: var(--color-panel);
   border: 1px solid var(--color-line);
   border-radius: 27px;
-  box-shadow: 0 5px 0 #ece2cb, 0 18px 42px #806b3320;
+  box-shadow: 0 5px 0 #012333, 0 18px 42px #00000040;
 }
 .auth-illustration {
   display: grid;
@@ -219,7 +219,7 @@
   overflow: hidden;
   padding: 36px 32px 18px;
   text-align: center;
-  background: #f9e6c0;
+  background: #023047;
 }
 .auth-intro { z-index: 1; }
 .auth-intro-title { max-width: 420px; margin-inline: auto; font: 750 clamp(2rem, 1.3rem + 2vw, 3.35rem)/1 var(--font-display); letter-spacing: -.05em; }
@@ -252,8 +252,8 @@
   overflow: hidden;
   min-height: 210px;
   padding: 24px 24px 23px 26px;
-  background: #f9e6c0;
-  border: 1px solid #ecd5a8;
+  background: #023047;
+  border: 1px solid #23576a;
   border-radius: 22px;
   box-shadow: var(--paper-shadow);
 }
@@ -320,7 +320,7 @@
   }
   .mobile-header .brand-mark { width: 31px; height: 31px; }
   .mobile-close { display: inline-flex; }
-  .mobile-backdrop { display: block; position: fixed; inset: 0; z-index: 9; background: #29271870; }
+  .mobile-backdrop { display: block; position: fixed; inset: 0; z-index: 9; background: #01172170; }
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
@@ -441,7 +441,7 @@
 .landing-page {
   min-height: 100dvh;
   background-color: var(--color-canvas);
-  background-image: radial-gradient(#dfd3b95c 1px, transparent 1px);
+  background-image: radial-gradient(#23576a5c 1px, transparent 1px);
   background-size: 22px 22px;
 }
 .landing-container {
@@ -483,8 +483,8 @@
   .landing-nav-actions .button { padding-inline: 6px; }
 }
 
-.panel.focus-queue { background: #e5f0e0; border-color: #aecba6; }
-.focus-queue .panel-header { border-bottom-color: #c3d8bc; }
+.panel.focus-queue { background: #07384b; border-color: #28667b; }
+.focus-queue .panel-header { border-bottom-color: #23576a; }
 .focus-queue .section-icon { background: var(--color-panel); }
 .focus-queue .empty-state { color: var(--color-accent-bright); }
 
