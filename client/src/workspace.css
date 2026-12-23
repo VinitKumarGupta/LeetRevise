@@ -19,7 +19,7 @@
   border-inline-end: 1px solid var(--line-soft);
   scrollbar-width: thin;
 }
-.brand { display: inline-flex; align-items: center; gap: 10px; width: fit-content; font: 750 1.375rem/1 var(--font-display); letter-spacing: -.055em; }
+.brand { display: inline-flex; align-items: center; gap: 10px; width: fit-content; color: #8ecae6; font: 750 1.375rem/1 var(--font-display); letter-spacing: -.055em; }
 .brand-mark {
   width: 39px;
   height: 39px;
@@ -27,7 +27,7 @@
   display: grid;
   place-items: center;
   border-radius: 12px;
-  background: var(--color-butter);
+  background: #10475b;
   border: 1px solid #28667b;
   color: var(--color-accent-bright);
   box-shadow: 0 2px 0 #012333;
