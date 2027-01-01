@@ -443,15 +443,7 @@ function DueQueueSection() {
                                         aria-hidden="true"
                                     />
                                 )}
-                                Catch-up
-                                <span className="badge" data-tone="medium">
-                                    {catchUpCount}
-                                </span>
-                            </span>
-                            <span className="text-xs text-muted">
-                                {catchUpOpen
-                                    ? "Collapse extra due items"
-                                    : `Expand ${catchUpCount} remaining due ${catchUpCount === 1 ? "review" : "reviews"}`}
+                                Catch-up · {catchUpCount} {catchUpCount === 1 ? "review" : "reviews"}
                             </span>
                         </button>
                         {catchUpOpen && (
