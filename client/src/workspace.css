@@ -53,8 +53,8 @@
     gap: 10px;
     width: fit-content;
     color: #8ecae6;
-    font: 750 1.375rem/1 var(--font-display);
-    letter-spacing: -0.055em;
+    font: 650 1.375rem/1 var(--font-display);
+    letter-spacing: -0.035em;
 }
 .brand-mark {
     width: 39px;
@@ -215,15 +215,7 @@
     text-decoration: underline;
     text-underline-offset: 2px;
 }
-.sidebar-quote {
-    padding: 1px 4px 1px 10px;
-    margin: 2px 0 2px 4px;
-    border-inline-start: 1px solid var(--color-control);
-    color: var(--color-muted);
-    font-size: 0.75rem;
-    font-style: italic;
-    line-height: 1.55;
-}
+
 .sidebar-account {
     display: flex;
     align-items: center;
@@ -1156,4 +1148,29 @@
     display: flex;
     justify-content: flex-end;
     gap: 10px;
+}
+
+.dashboard-page .page-heading { font-weight: 650; letter-spacing: -.035em; }
+.dashboard-page .panel-heading, .goal-title h2 {
+    font: 650 1.125rem/1.2 var(--font-display);
+    letter-spacing: -.025em;
+}
+.dashboard-page .goal {
+    display: grid;
+    grid-template-columns: minmax(145px, auto) 1fr;
+    align-items: start;
+    gap: 20px;
+    padding: 14px 18px;
+    background: var(--color-inset);
+}
+.goal-title { margin: 0; justify-content: flex-start; }
+.budget-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
+.dashboard-quote { color: var(--color-muted); font-size: .8rem; font-style: italic; }
+.dashboard-page .sync-utility { background: transparent; color: var(--color-muted); }
+.badge[data-tone="overdue"] { --badge-color: var(--color-hard); }
+@media (max-width: 900px) {
+    .dashboard-page .goal { grid-template-columns: 1fr; gap: 10px; }
+}
+@media (max-width: 560px) {
+    .budget-metrics { grid-template-columns: 1fr; gap: 12px; }
 }

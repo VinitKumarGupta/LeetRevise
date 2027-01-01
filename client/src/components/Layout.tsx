@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.js";
 import { useAnalytics } from "../services/useAnalytics.js";
-import { DailyGoal, practiceListUrl } from "./DailyGoal.js";
+import { practiceListUrl } from "./DailyGoal.js";
 import { Modal } from "./ui.js";
 import { Brand } from "./Brand.js";
 
@@ -63,7 +63,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         if (mainContent.current) mainContent.current.scrollTop = 0;
     }, [location.pathname]);
 
-    const { data: analytics, isError } = useAnalytics();
+    const { data: analytics } = useAnalytics();
 
     const dueCount = analytics?.summary?.dueCount ?? 0;
 
@@ -242,18 +242,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                     </nav>
 
                     <div className="sidebar-bottom">
-                        <DailyGoal
-                            weeklyGoal={analytics?.weeklyGoal}
-                            unavailable={isError && !analytics}
-                            onNavigate={closeMenu}
-                        />
-
-                        <blockquote className="sidebar-quote">
-                            "Show up for one problem, even on the days your
-                            brain feels slow; the habit matters more than the
-                            score."
-                        </blockquote>
-
                         <div className="sidebar-account">
                             <div className="avatar" aria-hidden="true">
                                 {user?.name.charAt(0).toUpperCase()}

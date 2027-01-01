@@ -1,3 +1,4 @@
+import { DailyGoal } from "../components/DailyGoal.js";
 import { SyncDialog } from '../components/SyncDialog.js';
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -102,8 +103,8 @@ function RevisionEmailControl() {
                     {preferences.isPending
                         ? "Saving…"
                         : paused
-                          ? "Resume Revision"
-                          : "Pause Revision"}
+                          ? "Resume emails"
+                          : "Pause emails"}
                 </button>
             </div>
             {preferences.isError && (
@@ -111,6 +112,16 @@ function RevisionEmailControl() {
             )}
         </section>
     );
+}
+
+function overdueLabel(value: string) {
+    const due = new Date(value);
+    const today = new Date();
+    const dayNumber = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+    const days = dayNumber(today) - dayNumber(due);
+    if (!Number.isFinite(days)) return "Overdue";
+    if (days <= 0) return "Overdue · today";
+    return days < 30 ? `Overdue · ${days}d ago` : `Overdue · ${Math.floor(days / 30)}mo ago`;
 }
 
 function DueQueueRow({
@@ -140,10 +151,10 @@ function DueQueueRow({
                     <DifficultyBadge difficulty={item.problem.difficulty} />
                     <span
                         className="badge"
-                        data-tone={isOverdue ? "medium" : "accent"}
+                        data-tone={isOverdue ? "overdue" : "accent"}
                     >
                         {isOverdue && <AlertTriangle aria-hidden="true" />}
-                        {isOverdue ? "Overdue" : "Due today"}
+                        {isOverdue ? overdueLabel(item.nextReviewAt) : "Due today"}
                     </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -181,7 +192,7 @@ function DueQueueRow({
                 </button>
                 <Link
                     to={`/problem/${item.id}`}
-                    className="button button-accent button-small"
+                    className="button button-primary button-small"
                 >
                     Review
                     <ChevronRight aria-hidden="true" />
@@ -497,7 +508,7 @@ export function Dashboard() {
 
     if (isLoading) {
         return (
-            <div className="page-stack" aria-busy="true">
+            <div className="page-stack dashboard-page" aria-busy="true">
                 <PageHeader title={title} description={description} />
                 <div className="skeleton h-52" />
                 <RevisionEmailControl />
@@ -511,7 +522,7 @@ export function Dashboard() {
 
     if (error || !analytics) {
         return (
-            <div className="page-stack">
+            <div className="page-stack dashboard-page">
                 <PageHeader title={title} description={description} />
                 <RevisionEmailControl />
                 <Feedback tone="error">
@@ -525,7 +536,7 @@ export function Dashboard() {
     const { summary, lastSync, latestProblems } = analytics;
 
     return (
-        <div className="page-stack">
+        <div className="page-stack dashboard-page">
             <div className="dashboard-hero">
                 <PageHeader
                     title={title}
@@ -567,7 +578,7 @@ export function Dashboard() {
                             )}
                             <button
                                 type="button"
-                                className="button button-primary"
+                                className="button button-secondary sync-utility"
                                 onClick={() => { setSyncFeedback(null); setSyncOpen(true); }}
 
                             >
@@ -589,7 +600,9 @@ export function Dashboard() {
                 />
             </div>
 
+            <DailyGoal weeklyGoal={analytics.weeklyGoal} unavailable={false} />
             <DueQueueSection />
+            <p className="dashboard-quote">Show up for one problem, even on the days your brain feels slow. The habit matters more than the score.</p>
 
             <RevisionEmailControl />
 

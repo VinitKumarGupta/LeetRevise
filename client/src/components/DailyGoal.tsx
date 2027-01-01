@@ -47,11 +47,9 @@ function GoalProgress({
 export function DailyGoal({
     weeklyGoal,
     unavailable,
-    onNavigate,
 }: {
     weeklyGoal?: WeeklyGoalSummary;
     unavailable: boolean;
-    onNavigate: () => void;
 }) {
     const newTarget = weeklyGoal?.weeklyNewTarget ?? 10;
     const reviewTarget = weeklyGoal?.weeklyReviewTarget ?? 10;
@@ -115,13 +113,14 @@ export function DailyGoal({
                     your streak. Adjust pace in Settings.
                 </p>
             </div>
-            <div className="grid gap-3">
+            <div className="budget-metrics">
                 <div className="grid gap-1.5">
                     <GoalProgress
                         label="New problems"
                         count={newCount}
                         target={newTarget}
                     />
+                    <p className="text-xs text-muted">Counts new problems you import this week.</p>
                 </div>
                 <div className="grid gap-1.5">
                     <GoalProgress
