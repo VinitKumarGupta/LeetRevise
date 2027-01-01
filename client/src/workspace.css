@@ -1181,6 +1181,6 @@
 @media (max-width: 900px) {
     .dashboard-page .goal { grid-template-columns: 1fr; gap: 10px; }
 }
-@media (max-width: 560px) {
+@media (max-width: 440px) {
     .budget-metrics { grid-template-columns: 1fr; gap: 12px; }
 }

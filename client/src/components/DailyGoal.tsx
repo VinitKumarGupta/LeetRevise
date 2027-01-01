@@ -108,6 +108,7 @@ export function DailyGoal({
                     className="goal-help"
                     hidden={!showSolveHelp}
                 >
+                    New problems count when you import them during the week.
                     Weekly Mon–Sun budget with {totalRest} built-in rest{" "}
                     {totalRest === 1 ? "day" : "days"} so resting never breaks
                     your streak. Adjust pace in Settings.
@@ -120,7 +121,6 @@ export function DailyGoal({
                         count={newCount}
                         target={newTarget}
                     />
-                    <p className="text-xs text-muted">Counts new problems you import this week.</p>
                 </div>
                 <div className="grid gap-1.5">
                     <GoalProgress
