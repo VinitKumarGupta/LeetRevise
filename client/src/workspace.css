@@ -1163,7 +1163,9 @@
     padding: 14px 18px;
     background: var(--color-inset);
 }
-.goal-title { margin: 0; justify-content: flex-start; }
+.goal-title { margin: 0; flex-direction: column; align-items: flex-start; }
+.goal-title h2 { font-size: 1.375rem; }
+.goal-title > span { margin-inline-start: 19px; }
 .budget-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
 .dashboard-quote { color: var(--color-muted); font-size: .8rem; font-style: italic; }
 .dashboard-page .sync-utility { background: transparent; color: var(--color-muted); }
