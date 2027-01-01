@@ -927,6 +927,15 @@
     );
     border-bottom: 1px solid var(--line-soft);
 }
+.focus-queue { container: focus / inline-size; }
+.due-title { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+@container focus (max-width: 740px) {
+    .due-item-row { flex-direction: column; align-items: stretch; }
+    .due-item-row > div:first-child { width: 100%; }
+    .due-title { flex-basis: 100%; }
+    .due-actions { width: 100%; }
+    .due-actions a { margin-inline-start: auto; }
+}
 .due-item-row {
     display: flex;
     flex-wrap: wrap;

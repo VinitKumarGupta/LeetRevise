@@ -144,11 +144,12 @@ function DueQueueRow({
                 <div className="flex flex-wrap items-center gap-2">
                     <Link
                         to={`/problem/${item.id}`}
-                        className="text-sm font-extrabold text-ink hover:text-accent-bright truncate"
+                        className="text-sm font-extrabold text-ink hover:text-accent-bright due-title"
                     >
                         {item.problem.title}
                     </Link>
-                    <DifficultyBadge difficulty={item.problem.difficulty} />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <DifficultyBadge difficulty={item.problem.difficulty} />
                     <span
                         className="badge"
                         data-tone={isOverdue ? "overdue" : "accent"}
@@ -156,6 +157,7 @@ function DueQueueRow({
                         {isOverdue && <AlertTriangle aria-hidden="true" />}
                         {isOverdue ? overdueLabel(item.nextReviewAt) : "Due today"}
                     </span>
+                    </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     <span>
@@ -169,7 +171,7 @@ function DueQueueRow({
                     </span>
                 </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="due-actions flex flex-wrap items-center gap-1.5 shrink-0">
                 <button
                     type="button"
                     className="button button-ghost button-small"
