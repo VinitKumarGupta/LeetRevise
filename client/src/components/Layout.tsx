@@ -115,7 +115,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         if (!mobileMenuOpen) return;
 
         menuClose.current?.focus();
-        const desktop = window.matchMedia("(min-width: 768px)");
+        const desktop = window.matchMedia("(min-width: 901px)");
         const onResize = () => {
             if (desktop.matches) closeMenu();
         };

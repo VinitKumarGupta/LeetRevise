@@ -802,7 +802,7 @@
         flex-direction: column;
     }
 }
-@media (max-width: 767px) {
+@media (max-width: 900px) {
     .app-shell {
         flex-direction: column;
     }
