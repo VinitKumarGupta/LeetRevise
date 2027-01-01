@@ -6,7 +6,7 @@ LeetRevise is a spaced repetition app for coding interview practice. Import solv
 
 [Open LeetRevise](https://leetcode-revision-tracker.vercel.app)
 
-![LeetRevise dashboard with sample data showing weekly goals, three focus reviews, and two optional catch-up problems](screenshots/dashboard.png)
+![LeetRevise dashboard preview](screenshots/dashboard.png)
 
 ## How it works
 
