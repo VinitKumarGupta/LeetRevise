@@ -65,17 +65,26 @@ export function DailyGoal({
     return (
         <section className="goal" aria-labelledby="weekly-goal-title">
             <div className="goal-title">
-                <div className="flex items-center gap-1">
-                    <h2
-                        id="weekly-goal-title"
-                        className="flex items-center gap-2"
-                    >
-                        <GoalIcon
-                            className={goalMet ? "text-easy" : "text-accent"}
-                            aria-hidden="true"
-                        />
-                        Weekly Budget
-                    </h2>
+                <h2
+                    id="weekly-goal-title"
+                    className="flex items-center gap-2"
+                >
+                    <GoalIcon
+                        className={goalMet ? "text-easy" : "text-accent"}
+                        aria-hidden="true"
+                    />
+                    Weekly Budget
+                </h2>
+                <div className="goal-status">
+                    {goalMet ? (
+                        <span role="status" className="text-easy">
+                            Complete
+                        </span>
+                    ) : restRemaining !== undefined ? (
+                        <span className="text-sm font-bold text-muted tabular-nums">
+                            {restRemaining}/{totalRest} rest left
+                        </span>
+                    ) : null}
                     <button
                         type="button"
                         className="icon-button goal-help-button"
@@ -94,15 +103,6 @@ export function DailyGoal({
                         <CircleHelp aria-hidden="true" />
                     </button>
                 </div>
-                {goalMet ? (
-                    <span role="status" className="text-easy">
-                        Complete
-                    </span>
-                ) : restRemaining !== undefined ? (
-                    <span className="text-[11px] font-bold text-muted tabular-nums">
-                        {restRemaining}/{totalRest} rest left
-                    </span>
-                ) : null}
                 <p
                     id="solve-goal-help"
                     className="goal-help"

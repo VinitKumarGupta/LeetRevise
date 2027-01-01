@@ -158,12 +158,12 @@
     font-size: 0.8125rem;
     font-weight: 800;
 }
-.goal-title > div,
-.goal-title > span {
+.goal-status {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: 19px;
     white-space: nowrap;
-}
-.goal-title > div {
-    gap: 0;
 }
 .goal-title h2 {
     gap: 4px;
@@ -1165,7 +1165,6 @@
 }
 .goal-title { margin: 0; flex-direction: column; align-items: flex-start; }
 .goal-title h2 { font-size: 1.375rem; }
-.goal-title > span { margin-inline-start: 19px; }
 .budget-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
 .dashboard-quote { color: var(--color-muted); font-size: .8rem; font-style: italic; }
 .dashboard-page .sync-utility { background: transparent; color: var(--color-muted); }
